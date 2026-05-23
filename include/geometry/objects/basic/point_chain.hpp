@@ -22,6 +22,7 @@
 #include <cmath>
 #include <functional>
 #include <iterator>
+#include <utility>
 
 namespace carpio {
 
@@ -192,6 +193,15 @@ public:
 
     void push_back(const Point& p) {
         _lpoints.push_back(p);
+    }
+
+    void push_back(Point&& p) {
+        _lpoints.push_back(std::move(p));
+    }
+
+    template<class... Args>
+    decltype(auto) emplace_back(Args&&... args) {
+        return _lpoints.emplace_back(std::forward<Args>(args)...);
     }
 
     void pop_back() {

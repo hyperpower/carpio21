@@ -55,57 +55,47 @@ static const short _SSTYPE[7][7] = {
 };
 
 
+template<class NUM>
+inline void _AssertSegmentIntersectionDenomNonZero(const NUM& denom) {
+    if constexpr (std::is_floating_point<NUM>::value) {
+        ASSERT(!IsZero(denom));
+    } else {
+        ASSERT(denom != NUM(0));
+    }
+}
+
 template<class VEC>
 inline VEC CalSegmentsIntersection(const VEC& s1s, const VEC& s1e,
                                    const VEC& s2s, const VEC& s2e){
         ASSERT(VEC::Dim == 2);
-        auto x0 = s1s[0];
-        auto x1 = s1e[0];
-        auto x2 = s2s[0];
-        auto x3 = s2e[0];
-
-        auto y0 = s1s[1];
-        auto y1 = s1e[1];
-        auto y2 = s2s[1];
-        auto y3 = s2e[1];
-
         typedef typename VEC::value_type Cvt;
-        Cvt denom;
-        if constexpr (std::is_floating_point<Cvt>::value){  
-            denom = (x0 - x1) * (y2- y3) - (y0 - y1) * (x2- x3) + 1e-20;
-        }else{
-            denom = (x0-x1) * (y2- y3) - (y0 - y1) * (x2- x3);
-        }
+        const Cvt rx = s1e[0] - s1s[0];
+        const Cvt ry = s1e[1] - s1s[1];
+        const Cvt sx = s2e[0] - s2s[0];
+        const Cvt sy = s2e[1] - s2s[1];
+        const Cvt qx = s2s[0] - s1s[0];
+        const Cvt qy = s2s[1] - s1s[1];
+        const Cvt denom = Cross2(rx, ry, sx, sy);
+        _AssertSegmentIntersectionDenomNonZero(denom);
 
-        Cvt x = ((x0 * y1 - y0 * x1) * (x2 - x3)
-                - (x0 - x1) * (x2 * y3 - y2 * x3)) / denom ;
-        Cvt y = ((x0 * y1 - y0 * x1) * (y2 - y3)
-                - (y0 - y1) * (x2 * y3 - y2 * x3)) / denom;
-
-        return VEC{x, y};
+        const Cvt t = Cross2(qx, qy, sx, sy) / denom;
+        return VEC{s1s[0] + t * rx, s1s[1] + t * ry};
 }
 template<class VEC> // s1s = {0,0}
 inline VEC CalSegmentsIntersection(const VEC& s1e,
                                    const VEC& s2s, 
                                    const VEC& s2e){
         ASSERT(VEC::Dim == 2);
-        // double x0 = 0.0;
-        auto x1 = s1e[0];
-        auto x2 = s2s[0];
-        auto x3 = s2e[0];
-
-        // double y0 = 0.0;
-        auto y1 = s1e[1];
-        auto y2 = s2s[1];
-        auto y3 = s2e[1];
-
         typedef typename VEC::value_type Cvt;
-        Cvt denom = (-x1) * (y2- y3) - (- y1) * (x2- x3) + 1e-20;
+        const Cvt rx = s1e[0];
+        const Cvt ry = s1e[1];
+        const Cvt sx = s2e[0] - s2s[0];
+        const Cvt sy = s2e[1] - s2s[1];
+        const Cvt denom = Cross2(rx, ry, sx, sy);
+        _AssertSegmentIntersectionDenomNonZero(denom);
 
-        Cvt x = (x1 * (x2 * y3 - y2 * x3)) / denom ;
-        Cvt y = (y1 * (x2 * y3 - y2 * x3)) / denom;
-
-        return {{x, y}};
+        const Cvt t = Cross2(s2s[0], s2s[1], sx, sy) / denom;
+        return VEC{t * rx, t * ry};
 }
 
 template<class GEO1, class GEO2>
@@ -113,13 +103,13 @@ class IntersectionResultImplement_<GEO1, GEO2, SegmentTag, SegmentTag>{
 public:
     typedef GEO1 Geo1;
     typedef GEO2 Geo2;
+    static_assert(
+        std::is_same<Geo1, Geo2>::value,
+        "IntersectionResultImplement_ for segment-segment currently requires GEO1 and GEO2 to be the same type.");
     typedef typename GEO1::Point Point;
     typedef IntersectionResultImplement_<GEO1, GEO2, SegmentTag, SegmentTag> Self;
     typedef const GEO1* cpGeo;
     typedef std::list<cpGeo> ListcpGeo;
-
-    // const Geo1* geo1;
-    // const Geo2* geo2;
 
     IntersectionTypeSS type;
     Point point;
@@ -192,58 +182,72 @@ public:
 protected:
     std::array<cpPoint, 4> _arrp; //pPoint list
     std::array<int, 4>     _position;      //point position
+    bool _check_box_intersection;
 
-    // std::shared_ptr<Point> _sppoint; //new intersection point
     Result _res;
 public:
     IntersectionImplement_(
             const Point& p1,
             const Point& p2,
             const Point& p3,
-            const Point& p4){
+            const Point& p4,
+            bool check_box_intersection = true):
+            _check_box_intersection(check_box_intersection){
         _arrp[0] = &p1;
         _arrp[1] = &p2;
         _arrp[2] = &p3;
         _arrp[3] = &p4;
         _position.fill(-1);
-        if (_is_box_in_on()) {
-            _get_relation();
-        }
+        _initialize_relation();
     }
     IntersectionImplement_(
             const GEO1& seg1,
-            const GEO2& seg2
-            ):_res(seg1, seg2, _SS_INVALID_){
+            const GEO2& seg2,
+            bool check_box_intersection = true
+            ):_check_box_intersection(check_box_intersection),
+              _res(seg1, seg2, _SS_INVALID_){
         _arrp[0] = &(seg1.ps());
         _arrp[1] = &(seg1.pe());
         _arrp[2] = &(seg2.ps());
         _arrp[3] = &(seg2.pe());
         _position.fill(-1);
-        if (_is_box_in_on()) {
-            _get_relation();
-        }
+        _initialize_relation();
+    }
+    void set_check_box_intersection(bool enabled){
+        _check_box_intersection = enabled;
+        _position.fill(-1);
+        _res.type = _SS_INVALID_;
+        _initialize_relation();
+    }
+    bool check_box_intersection() const{
+        return _check_box_intersection;
     }
     IntersectionTypeSS cal_intersection_type(){
+        if (_res.type != _SS_INVALID_) {
+            return _res.type;
+        }
         if(_position[1] > -1){
             short t1 = _get_ss_type1();
             if(t1 == _SS_FURTHER_) { // type is further
                 short t2 = _get_ss_type2();
                 if(t2 == _SS_FURTHER_){
-                    return _SS_INTERSECT_;
+                    _res.type = _SS_INTERSECT_;
                 }else{
-                    return ToIntersectionTypeSS(t2);
+                    _res.type = ToIntersectionTypeSS(t2);
                 }
             }else{
-                return ToIntersectionTypeSS(t1);
+                _res.type = ToIntersectionTypeSS(t1);
             }
         }else{
-            return _SS_NO_;
+            _res.type = _SS_NO_;
         }
+        return _res.type;
     }
     // normal intersection
     Point cal_intersection_point(){
         // The intersection type must be _SS_INTERSECT_
         ASSERT(Point::Dim == 2);
+        ASSERT(this->cal_intersection_type() == _SS_INTERSECT_);
         return CalSegmentsIntersection((*(_arrp[0])), (*(_arrp[1])), (*(_arrp[2])),(*(_arrp[3])));
     }
 
@@ -305,9 +309,28 @@ protected:
         return t;
     }
     bool _is_box_in_on(){
-        Box b1(*(_arrp[0]), *(_arrp[1]));
-        Box b2(*(_arrp[2]), *(_arrp[3]));
-        return IsInOn(b1, b2);
+        ASSERT(Point::Dim == 2);
+        const Point& p0 = *(_arrp[0]);
+        const Point& p1 = *(_arrp[1]);
+        const Point& p2 = *(_arrp[2]);
+        const Point& p3 = *(_arrp[3]);
+
+        const auto min1x = (p0.x() < p1.x()) ? p0.x() : p1.x();
+        const auto max1x = (p0.x() < p1.x()) ? p1.x() : p0.x();
+        const auto min1y = (p0.y() < p1.y()) ? p0.y() : p1.y();
+        const auto max1y = (p0.y() < p1.y()) ? p1.y() : p0.y();
+        const auto min2x = (p2.x() < p3.x()) ? p2.x() : p3.x();
+        const auto max2x = (p2.x() < p3.x()) ? p3.x() : p2.x();
+        const auto min2y = (p2.y() < p3.y()) ? p2.y() : p3.y();
+        const auto max2y = (p2.y() < p3.y()) ? p3.y() : p2.y();
+
+        return !(max1x < min2x || max2x < min1x
+              || max1y < min2y || max2y < min1y);
+    }
+    void _initialize_relation(){
+        if (!_check_box_intersection || _is_box_in_on()) {
+            _get_relation();
+        }
     }
     void _get_relation(){
         _position[0] = OnWhichSide7(*(_arrp[2]), *(_arrp[3]), *(_arrp[0]));

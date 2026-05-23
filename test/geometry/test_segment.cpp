@@ -112,6 +112,15 @@ TEST(segment, intersection_intersect){
     gnu.plot();
 }
 
+TEST(segment, near_parallel_non_intersection) {
+    typedef Intersection_<Seg2, Seg2> Inter;
+    Seg2 seg1(Point2(0.0, 0.0), Point2(1.0, 1e-12));
+    Seg2 seg2(Point2(0.0, 1.0), Point2(1.0, 1.0 + 1e-12));
+
+    Inter inter(seg1, seg2);
+    ASSERT_EQ(inter.cal_intersection_type(), _SS_NO_);
+}
+
 TEST(segment, intersection){
     typedef Intersection_<Seg2, Seg2> Inter;
     Point2 p1(  2.0,  0.5);
@@ -125,7 +134,7 @@ TEST(segment, intersection){
     auto strtype = ToString(inter.cal_intersection_type());
     std::cout << "Intersection Type : "<< strtype << std::endl;
     ASSERT_EQ(strtype, "TOUCH");
-    Point2 np = inter.cal_intersection_point();
+    Point2 np = inter.execute().point;
     std::cout << "new point         : "<< np << std::endl;
     ASSERT_EQ(np, Point2(2.0, 2.0));
 
@@ -161,10 +170,10 @@ TEST(segment, intersection3){
     Inter inter(seg1, seg2);
     auto strtype = ToString(inter.cal_intersection_type());
     std::cout << "Intersection Type : "<< strtype << std::endl;
-    Point2 np = inter.cal_intersection_point();
+    auto res = inter.execute();
+    Point2 np = res.point;
     std::cout << "new point         : "<< np << std::endl;
 
-    auto res = inter.execute();
     res.show();
 
     auto s11 = inter.point_position(0);

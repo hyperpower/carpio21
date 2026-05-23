@@ -304,6 +304,13 @@ class Runer:
             shutil.copytree(os.path.join(this_dir, "fig"), 
                             os.path.join(doc_source_dir, "fig"))
             generate_0_svg(os.path.join(doc_source_dir, "fig"))
+        # copy data folder
+        if os.path.isdir(os.path.join(this_dir, "data")):
+            # delete data in doc
+            if os.path.isdir(os.path.join(doc_source_dir, "data")):
+                shutil.rmtree(os.path.join(doc_source_dir, "data"))
+            shutil.copytree(os.path.join(this_dir, "data"),
+                            os.path.join(doc_source_dir, "data"))
         # revise rst
         revise_report_rst(this_dir, self._info, doc_source_dir)
 

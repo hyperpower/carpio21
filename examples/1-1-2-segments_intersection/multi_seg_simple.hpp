@@ -139,8 +139,12 @@ void MultiSegTest_BenOtt(const std::string& filename,
     ProfileStart("Intersect Ben");
     
     typedef IntersectionBenOtt_<Segment> Inter;
-    Inter inter(sl, filename);
-    inter._set_debug_case_name(filename);
+#ifdef _DEBUG_MODE_
+    DebugIntersectionBenOtt_<Segment> debug(filename);
+    Inter inter(sl, &debug);
+#else
+    Inter inter(sl);
+#endif
     auto res = inter.execute();
 
     std::cout << "Intersection Points : " << res.size() << std::endl;

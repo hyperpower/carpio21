@@ -311,6 +311,7 @@ protected:
     list_spActor _actors; // if plot() has external parameter, inner actors will be disabled
 
     bool _valid;
+    std::size_t _datablock_count;
     /*
      * \brief up a gnuplot session, ready to receive commands
      */
@@ -377,6 +378,7 @@ protected:
         }
 
         this->_valid = true;
+        this->_datablock_count = 0;
 
         //set terminal type
         // cmd("set output");
@@ -516,6 +518,37 @@ public:
 
         return *this;
 
+    }
+
+    std::string _next_datablock_name() {
+        std::ostringstream ss;
+        ss << "$CarpioData" << _datablock_count++;
+        return ss.str();
+    }
+
+    Gnuplot& _define_datablock(
+            const std::string& name,
+            const GnuplotActor& actor) {
+        cmd(name + " << EOD");
+        for (std::list<std::string>::const_iterator iter = actor._data->begin();
+                iter != actor._data->end(); ++iter) {
+            cmd(*iter);
+        }
+        cmd("EOD");
+        return *this;
+    }
+
+    bool _actor_has_plot_data(const GnuplotActor& actor) const {
+        if (actor.empty()) {
+            return false;
+        }
+        for (std::list<std::string>::const_iterator iter = actor._data->begin();
+                iter != actor._data->end(); ++iter) {
+            if (iter->find_first_not_of(" \t\r\n") != std::string::npos) {
+                return true;
+            }
+        }
+        return false;
     }
 
     inline Gnuplot& test(){
@@ -1093,87 +1126,126 @@ public:
 
     Gnuplot& plot(const std::list<std::shared_ptr<GnuplotActor> >& lga) {
         if (lga.empty()) {
-            std::cerr << " >Warning! The Gnuplot actor is empty! \n";
+            cmd("plot x notitle linecolor rgb \"#ffffff\"");
+            return *this;
+        }
+        std::vector<std::string> datablocks;
+        for (std::list<std::shared_ptr<GnuplotActor> >::const_iterator iter =
+                lga.begin(); iter != lga.end(); ++iter) {
+            const std::shared_ptr<GnuplotActor> spa = (*iter);
+            if (spa == nullptr || !_actor_has_plot_data(*spa)) {
+                continue;
+            }
+            datablocks.push_back(_next_datablock_name());
+            _define_datablock(datablocks.back(), *spa);
+        }
+        if (datablocks.empty()) {
+            cmd("plot x notitle linecolor rgb \"#ffffff\"");
             return *this;
         }
         std::ostringstream ss;
         ss << "plot ";
+        std::size_t count = 0;
         for (std::list<std::shared_ptr<GnuplotActor> >::const_iterator iter =
                 lga.begin(); iter != lga.end(); ++iter) {
             const std::shared_ptr<GnuplotActor> spa = (*iter);
+            if (spa == nullptr || !_actor_has_plot_data(*spa)) {
+                continue;
+            }
             if (spa->empty_style()) {
-                ss << "\"-\" " << spa->command() << "with lines lw 1";
+                ss << datablocks[count] << " " << spa->command() << "with lines lw 1";
             } else {
-                ss << "\"-\" " << spa->command() << spa->style();
+                ss << datablocks[count] << " " << spa->command() << spa->style();
             }
 
-            if (lga.size() >= 2 && (iter != (--lga.end()))) {
+            count++;
+            if (count < datablocks.size()) {
                 ss << ",\\\n";
             }
         }
         cmd(ss.str() + "\n");
-        ss.str("");
-        for (std::list<std::shared_ptr<GnuplotActor> >::const_iterator iter =
-                lga.begin(); iter != lga.end(); ++iter) {
-            const std::shared_ptr<GnuplotActor> spa = (*iter);
-            output_inline_data((*spa));
-        }
         return *this;
     }
 
     Gnuplot& plot(const std::list<GnuplotActor>& lga) {
         if (lga.empty()) {
-            std::cerr << " >Warning! The Gnuplot actor is empty! \n";
+            cmd("plot x notitle linecolor rgb \"#ffffff\"");
+            return *this;
+        }
+        std::vector<std::string> datablocks;
+        for (std::list<GnuplotActor>::const_iterator iter = lga.begin();
+                iter != lga.end(); ++iter) {
+            if (!_actor_has_plot_data(*iter)) {
+                continue;
+            }
+            datablocks.push_back(_next_datablock_name());
+            _define_datablock(datablocks.back(), *iter);
+        }
+        if (datablocks.empty()) {
+            cmd("plot x notitle linecolor rgb \"#ffffff\"");
             return *this;
         }
         std::ostringstream ss;
         ss << "plot ";
+        std::size_t count = 0;
         for (std::list<GnuplotActor>::const_iterator iter = lga.begin();
                 iter != lga.end(); ++iter) {
+            if (!_actor_has_plot_data(*iter)) {
+                continue;
+            }
             if (iter->empty_style()) {
-                ss << "\"-\" " << iter->command() << "with lines lw 1";
+                ss << datablocks[count] << " " << iter->command() << "with lines lw 1";
             } else {
-                ss << "\"-\" " << iter->command() << iter->style();
+                ss << datablocks[count] << " " << iter->command() << iter->style();
             }
 
-            if (lga.size() >= 2 && (iter != (--lga.end()))) {
+            count++;
+            if (count < datablocks.size()) {
                 ss << ",\\\n";
             }
         }
         cmd(ss.str() + "\n");
-        ss.str("");
-        for (std::list<GnuplotActor>::const_iterator iter = lga.begin();
-                iter != lga.end(); ++iter) {
-            output_inline_data((*iter));
-        }
         return *this;
     }
 
     Gnuplot& splot(const std::list<GnuplotActor>& lga) {
         if (lga.empty()) {
-            std::cerr << " >Warning! The Gnuplot actor is empty! \n";
+            cmd("splot x notitle linecolor rgb \"#ffffff\"");
+            return *this;
+        }
+        std::vector<std::string> datablocks;
+        for (std::list<GnuplotActor>::const_iterator iter = lga.begin();
+                iter != lga.end(); ++iter) {
+            if (!_actor_has_plot_data(*iter)) {
+                continue;
+            }
+            datablocks.push_back(_next_datablock_name());
+            _define_datablock(datablocks.back(), *iter);
+        }
+        if (datablocks.empty()) {
+            cmd("splot x notitle linecolor rgb \"#ffffff\"");
             return *this;
         }
         std::ostringstream ss;
         ss << "splot ";
+        std::size_t count = 0;
         for (std::list<GnuplotActor>::const_iterator iter = lga.begin();
                 iter != lga.end(); ++iter) {
+            if (!_actor_has_plot_data(*iter)) {
+                continue;
+            }
             if (iter->empty_style()) {
-                ss << "\"-\" " << iter->command() << "with lines lw 1";
+                ss << datablocks[count] << " " << iter->command() << "with lines lw 1";
             } else {
-                ss << "\"-\" " << iter->command() << iter->style();
+                ss << datablocks[count] << " " << iter->command() << iter->style();
             }
 
-            if (lga.size() >= 2 && (iter != (--lga.end()))) {
+            count++;
+            if (count < datablocks.size()) {
                 ss << ",\\\n";
             }
         }
         cmd(ss.str() + "\n");
-        ss.str("");
-        for (std::list<GnuplotActor>::const_iterator iter = lga.begin();
-                iter != lga.end(); ++iter) {
-            output_inline_data((*iter));
-        }
         return *this;
     }
     Gnuplot& splot(const GnuplotActor& actor) {
@@ -1201,31 +1273,44 @@ public:
 
     Gnuplot& splot(const std::list<std::shared_ptr<GnuplotActor> >& lga) {
         if (lga.empty()) {
-            std::cerr << " >Warning! The Gnuplot actor is empty! \n";
+            cmd("splot x notitle linecolor rgb \"#ffffff\"");
+            return *this;
+        }
+        std::vector<std::string> datablocks;
+        for (std::list<std::shared_ptr<GnuplotActor> >::const_iterator iter =
+                lga.begin(); iter != lga.end(); ++iter) {
+            const std::shared_ptr<GnuplotActor> spa = (*iter);
+            if (spa == nullptr || !_actor_has_plot_data(*spa)) {
+                continue;
+            }
+            datablocks.push_back(_next_datablock_name());
+            _define_datablock(datablocks.back(), *spa);
+        }
+        if (datablocks.empty()) {
+            cmd("splot x notitle linecolor rgb \"#ffffff\"");
             return *this;
         }
         std::ostringstream ss;
         ss << "splot ";
+        std::size_t count = 0;
         for (std::list<std::shared_ptr<GnuplotActor> >::const_iterator iter =
                 lga.begin(); iter != lga.end(); ++iter) {
             const std::shared_ptr<GnuplotActor> spa = (*iter);
+            if (spa == nullptr || !_actor_has_plot_data(*spa)) {
+                continue;
+            }
             if (spa->empty_style()) {
-                ss << "\"-\" " << spa->command() << "with lines lw 1";
+                ss << datablocks[count] << " " << spa->command() << "with lines lw 1";
             } else {
-                ss << "\"-\" " << spa->command() << spa->style();
+                ss << datablocks[count] << " " << spa->command() << spa->style();
         }
 
-        if (lga.size() >= 2 && (iter != (--lga.end()))) {
+        count++;
+        if (count < datablocks.size()) {
                 ss << ",\\\n";
             }
         }
         cmd(ss.str() + "\n");
-        ss.str("");
-        for (std::list<std::shared_ptr<GnuplotActor> >::const_iterator iter =
-                lga.begin(); iter != lga.end(); ++iter) {
-            const std::shared_ptr<GnuplotActor> spa = (*iter);
-            output_inline_data((*spa));
-        }
         return *this;
     }
 

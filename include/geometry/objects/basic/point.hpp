@@ -140,7 +140,7 @@ public:
     }
     bool is_zero() const{
         for(auto& v : *this){
-            if (v != 0 ){
+            if (!IsZero(v)){
                 return false;
             }
         }
@@ -512,16 +512,16 @@ inline TYPE Dot(const Point_<TYPE, DIM>& lhs, const Point_<TYPE, DIM>& rhs) {
 template<typename TYPE, St DIM>
 double Distance2(const Point_<TYPE, DIM>& p1,
                  const Point_<TYPE, DIM>& p2) {
-    if (DIM == 1) {
+    if constexpr (DIM == 1) {
         double dis = p1[0] - p2[0];
         return std::abs(dis);
     }
-    if (DIM == 2) {
+    if constexpr (DIM == 2) {
         return double(
                 Distance2_PointToPoint2d(p1.x(), p1.y(),
                                          p2.x(), p2.y()));
     }
-    if (DIM == 3) {
+    if constexpr (DIM == 3) {
         return double(
                 Distance2_PointToPoint3d(p1.x(), p1.y(), p1.z(),
                                          p2.x(), p2.y(), p2.z()));
@@ -661,20 +661,61 @@ Point_<TYPE, DIM> NewPointFromEnd(
 //              The scalar triple product
 //              (also called the mixed product, box product)
 //-----------------------------------------------
+template<typename TYPE>
+auto OrientSimple2D(
+        const Point_<TYPE, 2>& v1,
+        const Point_<TYPE, 2>& v2,
+        const Point_<TYPE, 2>& v3) {
+    const auto d1x = v1.x() - v3.x();
+    const auto d1y = v1.y() - v3.y();
+    const auto d2x = v2.x() - v3.x();
+    const auto d2y = v2.y() - v3.y();
+    return d1x * d2y - d1y * d2x;
+}
+
+template<typename TYPE>
+auto OrientSimple3D(
+        const Point_<TYPE, 3>& v1,
+        const Point_<TYPE, 3>& v2,
+        const Point_<TYPE, 3>& v3,
+        const Point_<TYPE, 3>& v4) {
+    const auto d1x = v1.x() - v4.x();
+    const auto d1y = v1.y() - v4.y();
+    const auto d1z = v1.z() - v4.z();
+    const auto d2x = v2.x() - v4.x();
+    const auto d2y = v2.y() - v4.y();
+    const auto d2z = v2.z() - v4.z();
+    const auto d3x = v3.x() - v4.x();
+    const auto d3y = v3.y() - v4.y();
+    const auto d3z = v3.z() - v4.z();
+    return d1x * (d2y * d3z - d2z * d3y)
+         - d1y * (d2x * d3z - d2z * d3x)
+         + d1z * (d2x * d3y - d2y * d3x);
+}
+
 template<typename TYPE, St DIM>
 auto Orient(
         const Point_<TYPE, DIM>&v1,
         const Point_<TYPE, DIM>&v2,
         const Point_<TYPE, DIM>&v3,
         const Point_<TYPE, DIM>&v4 = Point_<TYPE, DIM>()) {
-    if (DIM == 2) {
+    constexpr double simple_threshold = 1e-5;
+    if constexpr (DIM == 2) {
         /// d1    = v1 - v3
         /// d2    = v2 - v3
         /// cross = d1x * d2y - d1y * d2x
+        const auto simple = OrientSimple2D(v1, v2, v3);
+        if (std::abs(static_cast<double>(simple)) >= simple_threshold) {
+            return simple;
+        }
         return exact::orient2d(v1.data(), v2.data(), v3.data());
     }
 
-    if (DIM == 3) {
+    if constexpr (DIM == 3) {
+        const auto simple = OrientSimple3D(v1, v2, v3, v4);
+        if (std::abs(static_cast<double>(simple)) >= simple_threshold) {
+            return simple;
+        }
         return exact::orient3d(v1.data(), v2.data(), v3.data(), v4.data());
     }
     SHOULD_NOT_REACH;
@@ -734,19 +775,6 @@ Trinary OnWhichSide3(
     }
 }
 
-// template<class POINT, class TAG>
-// class PointView{};
-
-// template<class POINT>
-// class PointView<POINT, PointViewOnYZTag>{
-// public:
-//     typedef PointViewOnYZTag Tag;
-//     typedef POINT            Point;
-// protected:
-//     const Point* _p;
-// public:
-    
-// };
 
 
 } //end namespace

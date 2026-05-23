@@ -11,6 +11,7 @@
 
 #include "geometry/geometry_define.hpp"
 #include "geometry/shape/distance_indicator.hpp"
+#include "geometry/objects/analytic/eclipse.hpp"
 #include <array>
 #include "geometry/objects/objects.hpp"
 #include "io/gnuplot.hpp"
@@ -536,6 +537,23 @@ void MakeGnuplotActor(GnuplotActor& actor, const ANY& pc, PointChainTag){
     }
     actor.data().push_back("");
 }
+template<typename ANY>
+void MakeGnuplotActorFilled(GnuplotActor& actor, const ANY& pc, PointChainTag){
+    ASSERT(ANY::Dim == 2);
+    actor.command() = "using 1:2 title \"\" ";
+    actor.style()   = "with filledcurves closed lc 1";
+
+    if (pc.size() < 3) {
+        actor.data().push_back("");
+        return;
+    }
+
+    for (auto& p : pc) {
+        actor.data().push_back(ToString(p, " "));
+    }
+    actor.data().push_back(ToString(pc.front(), " "));
+    actor.data().push_back("");
+}
 // Geomentry objects in container entry
 template<class ANY, 
         typename std::enable_if<
@@ -601,6 +619,15 @@ template<typename ANY,
 auto ToGnuplotActorVector(const ANY& geo){
     GnuplotActor actor;
     MakeGnuplotActorVector(actor, geo, typename ANY::Tag());    
+    return actor;
+}
+template<typename ANY,
+        typename std::enable_if<
+            IsGeometry<ANY>::value,
+        bool>::type = true>
+auto ToGnuplotActorFilled(const ANY& geo){
+    GnuplotActor actor;
+    MakeGnuplotActorFilled(actor, geo, typename ANY::Tag());
     return actor;
 }
 

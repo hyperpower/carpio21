@@ -2,10 +2,13 @@
 #include "geometry/boolean/intersection_circle_box.hpp"
 #include "geometry/boolean/line_box.hpp"
 #include "geometry/fraction/error_area.hpp"
+#include "geometry/operation/creation/create_polygon.hpp"
+#include "geometry/polygon-clip/polygon_clip.hpp"
 #include "gtest/gtest.h"
 
 #include <cmath>
 #include <string>
+#include <vector>
 
 using namespace carpio;
 
@@ -16,6 +19,36 @@ typedef Box_<double, 2>   Box2;
 typedef Circle_<double>   Circle;
 typedef Line_<double>     Line;
 typedef GGnuplotActorMaker_<double, 2> GAM;
+typedef PointChain_<double, 2> PointChain;
+
+double TotalArea(const std::vector<PointChain>& polygons) {
+    double area = 0.0;
+    for (const auto& polygon : polygons) {
+        area += AreaPointChain(polygon);
+    }
+    return area;
+}
+
+template<class ContainerPoint>
+PointChain ToCounterClockwisePointChain(const ContainerPoint& points) {
+    PointChain polygon(points);
+    if (SignedAreaPointChain(polygon) < 0.0) {
+        polygon.reverse();
+    }
+    return polygon;
+}
+
+template<class ContainerPoint>
+std::vector<PointChain> IntersectPolygonCirclePolygon(
+        const ContainerPoint& line_box_polygon,
+        const Polygon_<double, 2>& circle_polygon) {
+    if (line_box_polygon.size() < 3) {
+        return std::vector<PointChain>();
+    }
+    PointChain polygon = ToCounterClockwisePointChain(line_box_polygon);
+    PolygonBoolean_<double> pb(circle_polygon, polygon);
+    return pb.output(BoolOp::Intersection);
+}
 
 void PlotErrorAreaCase(
         const std::string& name,
@@ -35,6 +68,15 @@ void PlotErrorAreaCase(
     auto positive_circle_area =
             IntersectSignedAreaCirclePointChain(circle, positive_points);
     const double error_area = ErrorArea(dx, dy, line, circle);
+    const auto circle_polygon = CreatePolygon(circle, St(720));
+    const auto negative_circle_polygons =
+            IntersectPolygonCirclePolygon(negative_points, circle_polygon);
+    const auto positive_circle_polygons =
+            IntersectPolygonCirclePolygon(positive_points, circle_polygon);
+    const double negative_circle_polygon_area =
+            TotalArea(negative_circle_polygons);
+    const double positive_circle_polygon_area =
+            TotalArea(positive_circle_polygons);
 
     std::cout << "\n[error_area] " << name << "\n"
               << "  line              : "
@@ -46,8 +88,16 @@ void PlotErrorAreaCase(
               << "  positive points   : " << positive_points.size() << "\n"
               << "  negative area     : " << negative_area << "\n"
               << "  positive area     : " << positive_area << "\n"
-              << "  negative circle   : " << negative_circle_area << "\n"
-              << "  positive circle   : " << positive_circle_area << "\n"
+              << "  circle area       : " << circle.area()
+              << ", polygon = " << AreaPointChain(circle_polygon) << "\n"
+              << "  negative circle   : " << negative_circle_area
+              << ", polygon = " << negative_circle_polygon_area << "\n"
+              << "  positive circle   : " << positive_circle_area
+              << ", polygon = " << positive_circle_polygon_area << "\n"
+              << "  delta neg polygon : "
+              << (negative_circle_polygon_area - std::abs(negative_circle_area)) << "\n"
+              << "  delta pos polygon : "
+              << (positive_circle_polygon_area - std::abs(positive_circle_area)) << "\n"
               << "  delta neg area    : " << (negative_area - std::abs(negative_circle_area)) << "\n"
               << "  delta pos area    : " << (positive_area - std::abs(positive_circle_area)) << "\n"
               << "  two delta area    : " << (negative_area - std::abs(negative_circle_area)) + std::abs(positive_circle_area) << "\n"
@@ -82,6 +132,17 @@ void PlotErrorAreaCase(
                 negative_points.begin(), negative_points.end(), 7);
         apoints->style() = "with points pt 7 ps 1.5 lc 7";
         gnu.add(apoints);
+    }
+
+    for (const auto& polygon : negative_circle_polygons) {
+        auto afilled = ToGnuplotActorFilled(polygon);
+        afilled.style("with filledcurves closed lc rgb \"#5522AA22\"");
+        gnu.add(afilled);
+    }
+    for (const auto& polygon : positive_circle_polygons) {
+        auto afilled = ToGnuplotActorFilled(polygon);
+        afilled.style("with filledcurves closed lc rgb \"#55AA2222\"");
+        gnu.add(afilled);
     }
 
     gnu.set_label(1, "error area = " + ToString(error_area),

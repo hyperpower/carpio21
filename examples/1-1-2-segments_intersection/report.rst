@@ -112,15 +112,16 @@ Method 1 Trivial n2
 
 There’s a trivial :math:`O(n^2)` algorithm: Just apply segment intersection to all pairs of segments.
  
-Method 2 Sweep Line -- Simple
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-Generally speaking sweepline means that you are processing the data in some order (e.g. left to
-right order). A data structure is maintained that keeps the information orgnised from the part of
-the data currently to the left of the sweepline.
-
-Method 3 Sweep Line -- Bentley-Ottmann
+Method 2 Sweep Line -- Bentley-Ottmann
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The Bentley-Ottmann algorithm finds all intersections among a set of line segments using a sweep line.
+It moves a vertical line from left to right and processes segment endpoints and discovered intersection points as events.
+During the sweep, an ordered status structure stores the segments crossing the sweep line, so new intersections only need to be tested between neighboring segments.
+For :math:`n` segments and :math:`k` intersections, the typical running time is :math:`O((n + k) \log n)`, which is more efficient than checking every pair when the number of intersections is small.
+
+
+
 
 Example
 -------------------------------
@@ -134,7 +135,7 @@ on segment ends. Input data are shown in :numref:`table-case1`.
 
 .. _table-case1:
 .. csv-table:: Input Segments for case1
-   :file: fig/bo_case1.txt
+   :file: data/bo_case1.txt
    :widths: 25, 25, 25, 25
    :header-rows: 1
 

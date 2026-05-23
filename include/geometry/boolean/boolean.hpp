@@ -16,7 +16,7 @@
 #include "intersection_eclipse_tri.hpp"
 #include "intersection_circle_point_chain.hpp"
 #include "intersection_box_box.hpp"
-#include "boolean_polygon.hpp"
+#include "geometry/polygon-clip/polygon_clip.hpp"
 
 
 namespace carpio{

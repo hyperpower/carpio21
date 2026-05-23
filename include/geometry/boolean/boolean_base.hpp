@@ -8,6 +8,12 @@
 
 namespace carpio{
 
+enum class BoolOp : int {
+    Intersection = 10,
+    Union        = 11,
+    Difference   = 12,
+};
+
 template<class GEO1, class GEO2, class TAG1, class TAG2>
 class IntersectionImplement_{};
 template<class GEO1, class GEO2, class TAG1, class TAG2>
