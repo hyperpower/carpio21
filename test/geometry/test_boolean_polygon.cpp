@@ -1,5 +1,5 @@
 #include "geometry/geometry.hpp"
-#include "geometry/polygon-clip/polygon_clip.hpp"
+#include "geometry/polygon-clip/polygon_boolean.hpp"
 #include "gtest/gtest.h"
 
 #include <list>

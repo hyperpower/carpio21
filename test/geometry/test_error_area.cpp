@@ -3,7 +3,7 @@
 #include "geometry/boolean/line_box.hpp"
 #include "geometry/fraction/error_area.hpp"
 #include "geometry/operation/creation/create_polygon.hpp"
-#include "geometry/polygon-clip/polygon_clip.hpp"
+#include "geometry/polygon-clip/polygon_boolean.hpp"
 #include "gtest/gtest.h"
 
 #include <cmath>

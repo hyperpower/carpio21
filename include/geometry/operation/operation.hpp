@@ -10,7 +10,7 @@
 // #include "geometry/operation/boolean/ben_ott_intersection_2.hpp"
 #include "geometry/operation/boolean/intersection.hpp"
 
-#include "geometry/polygon-clip/polygon_clip.hpp"
+#include "geometry/polygon-clip/polygon_boolean.hpp"
 #include "geometry/operation/distance/distance.hpp"
 #include "geometry/affine.hpp"
 

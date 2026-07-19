@@ -7,6 +7,7 @@ include_directories(${PROJECT_SOURCE_DIR}/include)
 set(Sources
     # test_box.cpp
     test_error_area.cpp
+    test_polyon_clip.cpp
     # test_boolean_polygon.cpp
     # test_intersection_eclipse.cpp
     # test_line_circle.cpp
