@@ -24,6 +24,7 @@ template<class NUM>
 inline NUM Cross2(
         const NUM& ax, const NUM& ay,
         const NUM& bx, const NUM& by) {
+    static_assert(IsNumber<NUM>::value, "Cross2 requires numeric coordinates");
     return ax * by - ay * bx;
 }
 
@@ -31,6 +32,7 @@ template<class NUM>
 inline NUM Dot(
         const NUM& x0, const NUM& y0,
         const NUM& x1, const NUM& y1) {
+    static_assert(IsNumber<NUM>::value, "Dot requires numeric coordinates");
     return x0 * x1 + y0 * y1;
 }
 
@@ -38,6 +40,7 @@ template<class NUM>
 inline NUM Dot(
         const NUM& x0, const NUM& y0, const NUM& z0,
         const NUM& x1, const NUM& y1, const NUM& z1) {
+    static_assert(IsNumber<NUM>::value, "Dot requires numeric coordinates");
     return x0 * x1 + y0 * y1 + z0 * z1;
 }
 

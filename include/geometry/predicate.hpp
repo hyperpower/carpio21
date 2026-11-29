@@ -117,10 +117,10 @@ namespace  carpio {
         //@return  : determinant of {{ax - dx, ay - dy, (ax - dx)^2 + (ay - dy)^2}, {bx - dx, by - dy, (bx - dx)^2 + (by - dy)^2}, {cx - dx, cy - dy, (cx - dx)^2 + (cy - dy)^2}}
         //@note    : positive, 0, negative result for d inside, on, or outside the circle defined by a, b, and c
         template <typename T> 
-    T incircle(T const*const pa, 
-               T const*const pb, 
-               T const*const pc, 
-               T const*const pd);
+        T incircle(T const*const pa, 
+                   T const*const pb, 
+                   T const*const pc, 
+                   T const*const pd);
 
         //@brief   : determine if the 3d point d is above, on, or below the plane defined by a, b, and c
         //@param pa: pointer to a as {x, y, z}

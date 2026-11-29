@@ -722,6 +722,11 @@ auto Orient(
     return 0.0;
 }
 template<typename TYPE>
+inline TYPE Cross(const Point_<TYPE, 2>& a, const Point_<TYPE, 2>& b) {
+    return Cross2(a.x(), a.y(), b.x(), b.y());
+}
+
+template<typename TYPE>
 Point_<TYPE, 3> Cross(const Point_<TYPE, 3>& a, const Point_<TYPE, 3>& b){
     auto _x = a.y() * b.z() - a.z() * b.y();
     auto _y = a.z() * b.x() - a.x() * b.z();
