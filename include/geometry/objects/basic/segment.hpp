@@ -602,7 +602,7 @@ PointToSegmentPosition OnWhichSide7(
 		return _PS_ON_END_;
 	}
 	// 2 calculate cross
-	double tmp = Orient(ps, pe, p);
+	const auto tmp = Orient(ps, pe, p);
 	if (tmp > 0) {
 		return _PS_LEFT_;
 	} else if (tmp < 0) {

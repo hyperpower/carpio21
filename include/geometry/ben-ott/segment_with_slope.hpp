@@ -64,7 +64,7 @@ public:
 
     SegWithSlope_(const Segment& seg):
         Base(seg), _cpseg(&seg){
-        if(IsLess(Base::pe(), Base::ps())){
+        if(IsLess<Point>(Base::pe(), Base::ps())){
             this->change_orientation();
         }
         _slope = Slope(this->ps(), this->pe());

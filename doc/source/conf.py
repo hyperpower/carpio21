@@ -30,6 +30,10 @@ release = '2021.1'
 # Add any Sphinx extension module names here, as strings. They can be
 # extensions coming with Sphinx (named 'sphinx.ext.*') or your custom
 # ones.
+import os
+from pathlib import Path
+from shutil import which
+
 extensions = [
     'sphinx.ext.autodoc',
     'sphinx.ext.doctest',
@@ -41,6 +45,7 @@ extensions = [
     'sphinx.ext.ifconfig',
     'sphinx.ext.viewcode',
     'sphinx.ext.githubpages',
+    'sphinx.ext.graphviz',
     'sphinx.ext.intersphinx',
     'matplotlib.sphinxext.plot_directive',
     # 'jupyter_sphinx'
@@ -50,6 +55,12 @@ extensions = [
     # 'linuxdoc.rstFlatTable'
     # 'sphinxcontrib.pseudocode',
 ]
+
+# Use the default Windows installation if dot is missing from PATH.
+if os.name == 'nt' and which('dot') is None:
+    dot_path = Path(os.environ.get('ProgramFiles', r'C:\Program Files')) / 'Graphviz' / 'bin' / 'dot.exe'
+    if dot_path.is_file():
+        graphviz_dot = str(dot_path)
 
 # Add any paths that contain templates here, relative to this directory.
 templates_path = ['_templates']

@@ -26,7 +26,7 @@ public:
         return *_sppoint;
     }
     bool operator<(const Self& e) const{
-        return IsLess(*_sppoint, *(e._sppoint));
+        return IsLess<Point>(*_sppoint, *(e._sppoint));
     }  
 };
 

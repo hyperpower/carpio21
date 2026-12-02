@@ -18,3 +18,4 @@ carpio_setup_example(
 )
 
 target_link_libraries(main PUBLIC ${Python_LIBRARIES})
+target_compile_features(main PRIVATE cxx_std_20)

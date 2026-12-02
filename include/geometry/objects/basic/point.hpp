@@ -544,6 +544,57 @@ bool IsSame(const Point_<TYPE, DIM>& p1,
     }
     return true;
 }
+// Compare coordinates lexicographically without a tolerance.
+template<typename TYPE, St DIM>
+bool IsLess(const Point_<TYPE, DIM>& p1,
+            const Point_<TYPE, DIM>& p2) {
+    for (St i = 0; i < DIM; ++i) {
+        if (!(p1[i] == p2[i])) {
+            return p1[i] < p2[i];
+        }
+    }
+    return false;
+}
+template<typename TYPE, St DIM>
+bool IsGreater(const Point_<TYPE, DIM>& p1,
+               const Point_<TYPE, DIM>& p2) {
+    return IsLess(p2, p1);
+}
+template<typename TYPE, St DIM>
+bool IsLessEqual(const Point_<TYPE, DIM>& p1,
+                 const Point_<TYPE, DIM>& p2) {
+    for (St i = 0; i < DIM; ++i) {
+        if (!(p1[i] == p2[i])) {
+            return p1[i] < p2[i];
+        }
+    }
+    return true;
+}
+template<typename TYPE, St DIM>
+bool IsGreaterEqual(const Point_<TYPE, DIM>& p1,
+                    const Point_<TYPE, DIM>& p2) {
+    return IsLessEqual(p2, p1);
+}
+// Test whether a point lies between ordered lexicographic bounds.
+template<typename TYPE, St DIM>
+bool IsBetween(const Point_<TYPE, DIM>& point,
+               const Point_<TYPE, DIM>& low,
+               const Point_<TYPE, DIM>& high,
+               IntervalType interval = _oo_) {
+    switch (interval) {
+    case _oo_:
+        return IsLess(low, point) && IsLess(point, high);
+    case _oc_:
+        return IsLess(low, point) && IsLessEqual(point, high);
+    case _co_:
+        return IsLessEqual(low, point) && IsLess(point, high);
+    case _cc_:
+        return IsLessEqual(low, point) && IsLessEqual(point, high);
+    default:
+        SHOULD_NOT_REACH;
+        return false;
+    }
+}
 template<typename TYPE, St DIM>
 Point_<TYPE, DIM> Mid(
                  const Point_<TYPE, DIM>& p1,
@@ -695,31 +746,19 @@ auto OrientSimple3D(
 
 template<typename TYPE, St DIM>
 auto Orient(
-        const Point_<TYPE, DIM>&v1,
-        const Point_<TYPE, DIM>&v2,
-        const Point_<TYPE, DIM>&v3,
-        const Point_<TYPE, DIM>&v4 = Point_<TYPE, DIM>()) {
-    constexpr double simple_threshold = 1e-5;
-    if constexpr (DIM == 2) {
-        /// d1    = v1 - v3
-        /// d2    = v2 - v3
-        /// cross = d1x * d2y - d1y * d2x
-        const auto simple = OrientSimple2D(v1, v2, v3);
-        if (std::abs(static_cast<double>(simple)) >= simple_threshold) {
-            return simple;
-        }
-        return exact::orient2d(v1.data(), v2.data(), v3.data());
+        const Point_<TYPE, DIM>& v1,
+        const Point_<TYPE, DIM>& v2,
+        const Point_<TYPE, DIM>& v3,
+        const Point_<TYPE, DIM>& v4 = Point_<TYPE, DIM>()) {
+    static_assert(DIM == 2 || DIM == 3, "Orient requires two- or three-dimensional points");
+    if constexpr (std::is_integral_v<TYPE>) {
+        using WidePoint = Point_<long double, DIM>;
+        return Orient(WidePoint(v1), WidePoint(v2), WidePoint(v3), WidePoint(v4));
+    } else if constexpr (DIM == 2) {
+        return adaptive::orient2d(v1.data(), v2.data(), v3.data());
+    } else {
+        return adaptive::orient3d(v1.data(), v2.data(), v3.data(), v4.data());
     }
-
-    if constexpr (DIM == 3) {
-        const auto simple = OrientSimple3D(v1, v2, v3, v4);
-        if (std::abs(static_cast<double>(simple)) >= simple_threshold) {
-            return simple;
-        }
-        return exact::orient3d(v1.data(), v2.data(), v3.data(), v4.data());
-    }
-    SHOULD_NOT_REACH;
-    return 0.0;
 }
 template<typename TYPE>
 inline TYPE Cross(const Point_<TYPE, 2>& a, const Point_<TYPE, 2>& b) {
@@ -754,7 +793,7 @@ Trinary OnWhichSide3(
         const Point_<TYPE, 2>& p0,
         const Point_<TYPE, 2>& p1,
         const Point_<TYPE, 2>& p2) {
-    double tmp = Orient(p0, p1, p2);
+    const auto tmp = Orient(p0, p1, p2);
     if (tmp > 0) {
         return _POSITIVE_;
     } else if (tmp < 0) {
@@ -770,7 +809,7 @@ Trinary OnWhichSide3(
         const Point_<TYPE, 3>& p1,
         const Point_<TYPE, 3>& p2,
         const Point_<TYPE, 3>& p3) {
-    double tmp = Orient(p0, p1, p2, p3);
+    const auto tmp = Orient(p0, p1, p2, p3);
     if (tmp > 0) {
         return _POSITIVE_;
     } else if (tmp < 0) {

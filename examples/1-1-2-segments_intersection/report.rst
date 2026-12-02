@@ -1,101 +1,261 @@
-Problem 1 Two Segments Intersection 
-====================================
+Problem 1 Two Segments Intersection
+===================================
 
 Description
--------------
+-----------
 
+The example uses ``ClassifySegmentIntersection2()`` from
+``intersection_2_segments.hpp`` to classify two closed segments P and Q.
+A zero-length segment is treated as a point.
 
-We want to find two segments intersection. Here, we define 6 possible cases for the intersect or not.
+The classifier first rejects disjoint bounding boxes. 
+It uses adaptive orientation tests on the original endpoints 
+and compares the ordered endpoints along the common line for collinear segments.
 
-.. table:: Segement vs. Segment Locations
-    :widths: auto
-    :align: center 
+.. list-table:: Alternatives in the classification result
+   :header-rows: 1
 
-    =====  ============
-     Num.    Type
-    =====  ============
-      0     NO       
-      1     CONNECT  
-      2     TOUCH    
-      3     OVERLAP  
-      4     SAME     
-      5     INTERSECT
-    =====  ============
+   * - Result type
+     - Meaning
+   * - ``std::monostate``
+     - The segments have no point in common.
+   * - ``SegmentCrossing``
+     - The interiors cross at one point.
+   * - ``SegmentPointContact``
+     - One input endpoint is common to both segments. The result records
+       where it lies on P and Q.
+   * - ``SegmentOverlap``
+     - The segments share an interval of positive length. Its two boundaries
+       are returned in the direction from the start of P toward its end.
 
+The example uses ``std::get_if`` to inspect the result. When it needs
+coordinates or parameters, it calls ``EvaluateSegmentIntersection2()`` with
+the original endpoints in the same order. The evaluator returns the point,
+its parameter ``alpha`` on P, and its parameter ``beta`` on Q. A start has
+parameter 0, an end has parameter 1, and a degenerate segment uses parameter
+0. An interior crossing requires interpolation. Contacts and overlap
+boundaries reuse existing input coordinates.
 
 Results
--------------
+-------
 
-Location 0 NO
-^^^^^^^^^^^^^^
-Two segments are seperated. There are no intersection between the two segments. 
-But function of finding the intersection point is still working.
-The intersection point is on neither of the segments.
+The examples show how to interpret and plot the four result types.
+
+No intersection
+^^^^^^^^^^^^^^^^^^
+
+The segments are disjoint. The plot shows only the input segments.
+
+There is no geometric parameter pair. Evaluating the ``std::monostate``
+result directly returns the default ``point = (0, 0)``, ``alpha = 0``, and
+``beta = 0``. The classification distinguishes this default from a real
+intersection at the origin.
+
+In this example, the bounding boxes are disjoint and no point is plotted.
 
 .. figure:: fig/NO.png
-   :alt: Figure intersection NO
-   :align: center 
+   :alt: Disjoint segments
+   :align: center
 
-   An example of two segments has no intersection.
+   Disjoint segments.
 
-Location 1 CONNET
-^^^^^^^^^^^^^^^^^^
-Two segments are connected. 
+
+Point Contact
+^^^^^^^^^^^^^
+
+A ``SegmentPointContact`` means that P and Q share exactly one point
+supplied by an input endpoint. The result records its position on each
+segment.
+
+.. list-table:: Possible point contacts
+   :header-rows: 1
+
+   * - Case No.
+     - Possible positions on P 
+     - Possible positions on Q
+     - Is Collinear?
+   * - 1
+     - ``Start`` or ``End``
+     - ``Start`` or ``End``
+     - ``false``
+   * - 2
+     - ``Start`` or ``End``
+     - ``Start`` or ``End``
+     - ``true``
+   * - 3
+     - ``Start`` or ``End``
+     - ``Interior``
+     - ``false``
+   * - 4
+     - ``Interior``
+     - ``Start`` or ``End``
+     - ``false``
+   * - 5
+     - ``Degenerate``
+     - ``Start`` or ``End``
+     - ``false``
+   * - 6
+     - ``Start`` or ``End``
+     - ``Degenerate``
+     - ``false``
+   * - 7
+     - ``Degenerate``
+     - ``Interior``
+     - ``false``
+   * - 8
+     - ``Interior``
+     - ``Degenerate``
+     - ``false``
+   * - 9
+     - ``Degenerate``
+     - ``Degenerate``
+     - ``false``
+
+In cases 1 and 2, either endpoint of P can meet either endpoint of Q.
+The classifier sets the collinear flag only when two positive-length
+segments on the same line meet at one endpoint (case 2).
+
+Evaluation returns ``alpha`` on P and ``beta`` on Q. The parameter is 0
+at ``Start`` or ``Degenerate``, 1 at ``End``, and strictly between 0 and 1
+at ``Interior``. Reversing a positive-length segment exchanges its start and
+end and changes its parameter from *t* to *1 − t*. Swapping P and Q exchanges
+the two positions and parameters.
+
+Non-collinear endpoint contact
+""""""""""""""""""""""""""""""
+
+Both segments start at ``(-1, 0)``. The positions are ``(Start, Start)``
+and the parameter pair is ``(0, 0)``.
 
 .. figure:: fig/CONNECT.png
-   :alt: Figure intersection CONNECT
-   :align: center 
+   :alt: Non-collinear endpoint contact
+   :align: center
 
-   An example of two segments are connected.
+   Non-collinear endpoint contact.
 
+Collinear endpoint contact
+""""""""""""""""""""""""""
 
-Location 2 TOUCH
-^^^^^^^^^^^^^^^^^^
-Two segments are touched.
+P runs from ``(-3, 0)`` to ``(1, 0)`` and Q continues to ``(3, 0)``.
+The positions at ``(1, 0)`` are ``(End, Start)`` and the parameter
+pair is ``(1, 0)``.
+
+.. figure:: fig/COLLINEAR_CONTACT.png
+   :alt: Collinear endpoint contact
+   :align: center
+
+   Collinear endpoint contact.
+
+Endpoint touches the interior
+"""""""""""""""""""""""""""""
+
+Q starts at ``(2, 0)``, three quarters of the way along P. The positions
+are ``(Interior, Start)`` and the parameter pair is ``(0.75, 0)``.
 
 .. figure:: fig/TOUCH.png
-   :alt: Figure intersection TOUCH
-   :align: center 
+   :alt: Endpoint touches the interior
+   :align: center
 
-   An example of two segments are touched.
+   Endpoint touches the interior.
+
+A zero-length segment meets an endpoint
+"""""""""""""""""""""""""""""""""""""""
+
+P is the point ``(2, 0)``, where Q ends. The positions are
+``(Degenerate, End)`` and the parameter pair is ``(0, 1)``.
+
+.. figure:: fig/POINT_AT_ENDPOINT.png
+   :alt: A zero-length segment meets an endpoint
+   :align: center
+
+   A zero-length segment meets an endpoint.
+
+A zero-length segment lies in the interior
+""""""""""""""""""""""""""""""""""""""""""
+
+Q is the point ``(1, 0)``, three quarters of the way along P from
+``(-2, 0)`` to ``(2, 0)``. The positions are ``(Interior, Degenerate)``
+and the parameter pair is ``(0.75, 0)``.
+
+.. figure:: fig/POINT_IN_INTERIOR.png
+   :alt: A zero-length segment lies in the interior
+   :align: center
+
+   A zero-length segment lies in the interior.
+
+Two zero-length segments coincide
+"""""""""""""""""""""""""""""""""
+
+P and Q both represent ``(1, 1)``. The positions are
+``(Degenerate, Degenerate)`` and the parameter pair is ``(0, 0)``.
+
+.. figure:: fig/COINCIDENT_POINTS.png
+   :alt: Two zero-length segments coincide
+   :align: center
+
+   Two zero-length segments coincide.
 
 
-Location 3 OVERLAP
-^^^^^^^^^^^^^^^^^^^^^
-Two segments are overlap each other. 
+OVERLAP
+^^^^^^^
 
-.. warning::
-    The intersection point can't be found. The point is (0,0) 
+The collinear segments overlap along part of their lengths. Both boundaries
+of the ``SegmentOverlap`` are evaluated to draw the common interval.
+
+Each boundary yields a point and its own parameter pair. The boundaries
+are ordered along P, so ``alpha`` increases. The ``beta`` values increase
+for matching directions and decrease for opposite directions. Evaluating
+the variant directly returns the first boundary along P.
+
+In this example, the first boundary is ``(0, -1)``, with ``alpha = 0``
+and ``beta = 1/3``. The last is ``(2, 1)``, with ``alpha = 0.5`` and
+``beta = 1``.
 
 .. figure:: fig/OVERLAP.png
-   :alt: Figure intersection overlap
-   :align: center 
+   :alt: Partial collinear overlap
+   :align: center
 
-   An example of two segments are overlap.
+   Partial collinear overlap.
 
 
-Location 4 SAME
-^^^^^^^^^^^^^^^^^^
-Two segments are the same. 
+SAME
+^^^^
 
-.. warning::
-    The intersection point can't be found. The point is the start point of the first segment 
+The ``SegmentOverlap`` covers both segments completely. Complete overlap
+also applies when their directions are opposite.
+
+For complete overlap, the parameter pairs are ``(0, 0)`` and ``(1, 1)``
+when the directions match, or ``(0, 1)`` and ``(1, 0)`` when they are
+opposite.
+
+In this example, the directions match. The first boundary is
+``(-1, -1)`` with parameters ``(0, 0)``, and the last is ``(2, 2)``
+with parameters ``(1, 1)``.
 
 .. figure:: fig/SAME.png
-   :alt: Figure intersection SAME
-   :align: center 
+   :alt: Complete collinear overlap
+   :align: center
 
-   An example of two segments are same.
+   Complete collinear overlap.
 
-Location 4 INTERSECT
-^^^^^^^^^^^^^^^^^^^^^^^
-Two segments are intersect.
+
+INTERSECT
+^^^^^^^^^
+
+The interiors cross. The example evaluates the ``SegmentCrossing`` to
+compute and plot the common point.
+
+Evaluation returns the computed point and two parameters, both strictly
+between 0 and 1.
+
+In this example, the point is approximately ``(0.405281, 0.370264)``,
+with ``alpha = 0.567547`` and ``beta = 0.584386``.
 
 .. figure:: fig/INTERSECT.png
-   :alt: Figure intersection INTERSECT
-   :align: center 
+   :alt: Interior-to-interior crossing
+   :align: center
 
-   An example of two segments are intersect.
+   Interior-to-interior crossing.
 
 
 Problem 2 Multiple Segments Intersection 

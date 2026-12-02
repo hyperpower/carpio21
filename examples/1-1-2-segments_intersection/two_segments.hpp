@@ -1,25 +1,25 @@
 #ifndef _TWO_SEGMENTS_HPP_
 #define _TWO_SEGMENTS_HPP_
 
+#include <algorithm>
 #include <iostream>
-#include <memory> 
+#include <sstream>
 #include <string>
+#include <variant>
+#include <vector>
+#include "geometry/boolean/intersection_2_segments.hpp"
 #include "geometry/geometry.hpp"
 #include "segment_with_name.hpp"
-// #include "algebra/number/rational.hpp"
 
 using namespace carpio;
 
 typedef Point_<double, 2>   Point;
 typedef SegmentWithName_<double, 2> Segment;
-typedef Intersection_<Segment, Segment>  Inter;
-typedef typename Inter::Result Result;
-// typedef GGnuplotActor_<double, 2>      GA;
 
 int plot_a_case(const std::string& case_name,
                 const Segment& seg1,
                 const Segment& seg2,
-                const Point&   interp){
+                const std::vector<Point>& intersection){
     // terminald pngcairo add dpi
 	float dpi    = 300;       // dpi (variable)
 	float width  = 5.98;    // inch (variable)
@@ -42,60 +42,99 @@ int plot_a_case(const std::string& case_name,
             wpx, hpx, "Palatino", 10, sst_add.str() );
     gnu.set_xrange(-5, 5);
     gnu.set_yrange(-5, 5);
-    gnu.set_label(1, case_name, -4.5, 4);
+    auto title = case_name;
+    std::replace(title.begin(), title.end(), '_', ' ');
+    gnu.set_label(3, title, -4.5, 4);
 
-    auto a1 = ToGnuplotActor(seg1);
-    a1.style("with points pointtype 7 pointsize 2 lw 2 lc rgb \"#00A4EF\"");
-    auto nv1 = seg1.normal_unit_vector();
-    double ratio = 0.2;
-    std::ostringstream sst;
-    sst << "front textcolor rgb \"#00A4EF\" offset first " 
-        << nv1.x() * ratio << ", " << nv1.y() * ratio; 
-    gnu.set_label(1, seg1.get_name(), seg1.pc().x(), seg1.pc().y(),  sst.str());
-    auto a11 = ToGnuplotActorVector(seg1);
-    a11.title("Segment " + seg1.get_name());
-    a11.style("with vector head filled size screen 0.03,15,135 lw 2 lc rgb \"#00A4EF\"");
+    const auto add_segment = [&](const Segment& segment, int label_id,
+                                 const std::string& color) {
+        const bool degenerate = segment.ps() == segment.pe();
+        const auto offset = degenerate
+            ? Point(0.25, label_id == 1 ? 0.25 : -0.25)
+            : segment.normal_unit_vector() * 0.2;
+        std::ostringstream label_style;
+        label_style << "front textcolor rgb \"#" << color
+                    << "\" offset first " << offset.x() << ", " << offset.y();
+        const auto center = segment.pc();
+        gnu.set_label(label_id, segment.get_name(), center.x(), center.y(),
+                      label_style.str());
 
-    auto a2 = ToGnuplotActor(seg2);
-    a2.style("with points pointtype 7 pointsize 2 lw 2 lc rgb \"#F25022\"");
-    nv1 = seg2.normal_unit_vector();
-    sst.str("");
-    sst << "front textcolor rgb \"#F25022\" offset first " 
-        << nv1.x() * ratio << ", " << nv1.y() * ratio; 
-    gnu.set_label(2, seg2.get_name(), seg2.pc().x(), seg2.pc().y(),  sst.str());
-    auto a21 = ToGnuplotActorVector(seg2);
-    a21.title("Segment " + seg2.get_name());
-    a21.style("with vector head filled size screen 0.03,15,135 lw 2 lc rgb \"#F25022\"");
+        if (degenerate) {
+            auto point = ToGnuplotActor(segment.ps());
+            point.title("Point " + segment.get_name());
+            const std::string size = label_id == 1 ? "2.5" : "1.7";
+            point.style("with points pointtype 7 pointsize " + size
+                        + " lc rgb \"#" + color + "\"");
+            gnu.add(point);
+            return;
+        }
 
-    auto a3 = ToGnuplotActor(interp);
-    a3.style("with points pointtype 1 pointsize 2 lw 2 lc black");
-    a3.title("Intersection point " + ToString(interp));
+        auto endpoints = ToGnuplotActor(segment);
+        endpoints.style("with points pointtype 7 pointsize 2 lw 2 lc rgb \"#"
+                        + color + "\"");
+        gnu.add(endpoints);
+
+        auto arrow = ToGnuplotActorVector(segment);
+        arrow.title("Segment " + segment.get_name());
+        arrow.style("with vector head filled size screen 0.03,15,135 lw 2 lc rgb \"#"
+                    + color + "\"");
+        gnu.add(arrow);
+    };
 
     gnu.set_grid();
-
-    gnu.add(a1);
-    gnu.add(a11);
-    gnu.add(a2);
-    gnu.add(a21);
-    gnu.add(a3);
+    add_segment(seg1, 1, "00A4EF");
+    add_segment(seg2, 2, "F25022");
+    if (intersection.size() == 1) {
+        auto point = ToGnuplotActor(intersection.front());
+        point.style("with points pointtype 1 pointsize 2 lw 2 lc black");
+        point.title("Intersection point");
+        gnu.add(point);
+    } else if (intersection.size() == 2) {
+        auto overlap = ToGnuplotActor(Segment_<double, 2>(
+            intersection.front(), intersection.back()));
+        overlap.style("with linespoints pointtype 1 pointsize 2 lw 3 lc black");
+        overlap.title("Overlap");
+        gnu.add(overlap);
+    }
 
     gnu.plot();
     return 0;
 }
 
-int a_case(const Point& p1,
+int a_case(const std::string& figure_name,
+           const Point& p1,
            const Point& p2,
            const Point& p3,
            const Point& p4){
-    Segment seg1(p1, p2, "a");
-    Segment seg2(p3, p4, "b");
+    Segment seg1;
+    seg1.ps() = p1;
+    seg1.pe() = p2;
+    seg1.set_name("P");
+    Segment seg2;
+    seg2.ps() = p3;
+    seg2.pe() = p4;
+    seg2.set_name("Q");
 
-    Inter inter(seg1, seg2);
-    auto res = inter.execute();
-    std::cout << "Intersection Type : "<< res.type  << std::endl;
-    std::cout << "new point         : "<< res.point << std::endl;
+    const auto result = ClassifySegmentIntersection2(p1, p2, p3, p4);
+    std::cout << ToString(result) << '\n';
 
-    plot_a_case(ToString(res.type), seg1, seg2, res.point);
+    std::vector<Point> intersection;
+    const auto add_hit = [&](const auto& event) {
+        const auto hit = EvaluateSegmentIntersection2(event, p1, p2, p3, p4);
+        intersection.push_back(hit.point);
+        std::cout << "  Point " << hit.point << "  alpha=" << hit.alpha
+                  << "  beta=" << hit.beta << '\n';
+    };
+    if (const auto* crossing = std::get_if<SegmentCrossing>(&result)) {
+        add_hit(*crossing);
+    } else if (const auto* contact = std::get_if<SegmentPointContact>(&result)) {
+        add_hit(contact->hit);
+    } else if (const auto* overlap = std::get_if<SegmentOverlap>(&result)) {
+        add_hit(overlap->first);
+        add_hit(overlap->last);
+    }
+
+    plot_a_case(figure_name, seg1, seg2, intersection);
     return 0;
 }
 
@@ -104,22 +143,25 @@ void two_segments_test(){
     Point p2(   3,  0.5);
     Point p3( 2.1,  3.0);
     Point p4(-0.8, -1.5);
-    // intersect
-    a_case(p1, p2, p3, p4);
-    // NO
-    a_case(Point( -1,   0), Point(3,    0.5),
+    // Figure names match the image references in report.rst.
+    a_case("INTERSECT", p1, p2, p3, p4);
+    a_case("NO", Point( -1,   0), Point(3,    0.5),
            Point(0.8, 2.0), Point(-0.3, 1.0));
-    // CONNECT
-    a_case(Point( -1,   0), Point(3,    0.5),
+    a_case("CONNECT", Point( -1,   0), Point(3,    0.5),
            Point( -1,   0), Point(-0.3, 1.0));
-    // TOUCH
-    a_case(Point( -1,   0), Point(3,    0.0),
+    a_case("TOUCH", Point( -1,   0), Point(3,    0.0),
            Point(  2,   0), Point(-0.5, 1.0));
-    // OVERLAP
-    a_case(Point(  0, -1), Point( 4,   3),
+    a_case("COLLINEAR_CONTACT", Point(-3, 0), Point(1, 0),
+           Point(1, 0), Point(3, 0));
+    a_case("POINT_AT_ENDPOINT", Point(2, 0), Point(2, 0),
+           Point(-2, 0), Point(2, 0));
+    a_case("POINT_IN_INTERIOR", Point(-2, 0), Point(2, 0),
+           Point(1, 0), Point(1, 0));
+    a_case("COINCIDENT_POINTS", Point(1, 1), Point(1, 1),
+           Point(1, 1), Point(1, 1));
+    a_case("OVERLAP", Point(  0, -1), Point( 4,   3),
            Point( -1, -2), Point( 2,   1));
-    // SAME
-    a_case(Point( -1, -1), Point( 2,   2),
+    a_case("SAME", Point( -1, -1), Point( 2,   2),
            Point( -1, -1), Point( 2,   2));
 }
 
@@ -129,7 +171,6 @@ void intersection_on_segment(){
     // typedef float Cvt;
     typedef Point_<Cvt, 2> Poi;
     typedef SegmentWithName_<Cvt, 2> Seg;
-    typedef Intersection_<Seg, Seg>  Inter;
 
     Poi p1(  -30, -30);
     Poi p2(   30,  30);
@@ -142,17 +183,6 @@ void intersection_on_segment(){
     Seg seg1(p1, p2, "a");
     Seg seg2(p3, p4, "b");
 
-    // Inter inter(seg1, seg2);
-    // auto strtype = ToString(inter.cal_intersection_type());
-    // std::cout << "Intersection Type : "<< strtype << std::endl;
-    // Poi np = inter.cal_intersection_point();
-    // std::cout << "new point         : "<< np << std::endl;
-
-	// auto res     = OnWhichSide7(p1, p2, np);
-	// auto str_res = ToString(res);
-    // std::cout << "Intersection point position : " << str_res << std::endl;
-
-    // plot_a_case("inter", seg1, seg2, np);
 }
 
 #endif
