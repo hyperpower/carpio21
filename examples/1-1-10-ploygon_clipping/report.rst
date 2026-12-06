@@ -1,0 +1,214 @@
+Polygon Clipping
+================
+
+Problem Description
+-------------------
+
+Given two planar polygons :math:`\mathcal{P}` and :math:`\mathcal{Q}`, we want
+to find the boundary of their intersection :math:`\mathcal{P} \cap \mathcal{Q}`.
+We call :math:`\mathcal{P}` the *clip polygon* and :math:`\mathcal{Q}` the
+*subject polygon*. We also consider their union
+:math:`\mathcal{P} \cup \mathcal{Q}`, which covers the region of either polygon.
+
+A polygon is a closed chain of straight edges. We write its vertices as
+:math:`P = [P_1, P_2, \ldots, P_n]`, where :math:`n \geq 3`. Consecutive
+vertices are distinct, and the last edge joins :math:`P_n` to :math:`P_1`.
+
+A polygon is called **simple** if its edges meet only at the endpoints shared by consecutive
+edges. It does not cross itself.
+Each input may contain several simple polygons, with **disjoint boundaries**
+within that input.
+
+We use the **even-odd rule** to determine the interior of each input. From a
+point off the boundary, draw a ray to infinity that avoids the vertices. The
+point is inside if the ray crosses the boundary an odd number of times. This
+rule allows an inner ring to bound a hole and a ring within that hole to enclose
+a filled region again.
+
+The result is a collection of closed rings. These rings can bound separate
+regions or holes. The two input boundaries can cross, touch at a vertex, or
+overlap along an edge. A shared vertex or edge alone encloses no area, so the
+intersection is empty when the inputs only touch.
+
+The problem follows Section 2 of [FHP2019]_.
+
+Algorithm Description
+---------------------
+
+Following [FHP2019]_, the algorithm has three main phases:
+
+- **Intersection Phase**
+- **Labelling phase**
+- **Tracing phase**
+
+
+Intersection phase
+^^^^^^^^^^^^^^^^^^
+
+We want to find the points and segments shared by the two boundaries.
+We compare each original edge of the clip polygon with each original edge of
+the subject polygon. 
+During these tests we use **half-open edges**. The edge
+:math:`[P_1,P_2)` includes :math:`P_1`, and :math:`P_2` is tested as the
+start of the next edge. This gives each original vertex one edge that owns it.
+
+For two **non-parallel** edges :math:`[P_1,P_2)` and :math:`[Q_1,Q_2)`, the
+supporting lines meet at
+
+.. math::
+
+   I = P_1 + \alpha(P_2-P_1) = Q_1 + \beta(Q_2-Q_1).
+
+The intersection belongs to both edges when :math:`0 \leq \alpha,\beta < 1`.
+The two parameters tell us where to insert or reuse a vertex.
+
+- **X-intersection.** Both parameters are strictly between zero and one.
+  Insert a copy of :math:`I` into each boundary and link the two copies.
+
+  .. figure:: fig/x_intersections.png
+     :align: center
+     :alt: Four pairs of edges crossing at an interior point I
+
+     Four X-intersections. In each case, :math:`I` lies in the interior of
+     both edges. Note that :math:`P_2` and :math:`Q_2` are depicted 
+     by empty circles and squares to emphasize that we are considering **half-open edges**.
+
+- **T-intersection.** One parameter is zero and the other lies strictly
+  between zero and one. Reuse the existing start vertex and insert its copy
+  into the other boundary.
+
+  .. figure:: fig/t_intersections.png
+     :align: center
+     :alt: Four T-intersections with the start of one edge on the other edge
+
+     Four T-intersections. In each case, :math:`I` is the start of one edge
+     and lies in the interior of the other.
+
+- **V-intersection.** Both parameters are zero. Link the two existing start
+  vertices.
+
+  .. figure:: fig/v_intersections.png
+     :align: center
+     :alt: Four V-intersections where the two edges share their start point
+
+     Four V-intersections. The two edges start at the same point
+     :math:`I = P_1 = Q_1`.
+
+Parallel edges on distinct lines have no intersection. 
+
+For **collinear edges**, project each start vertex onto the other edge to find its parameter. 
+
+- For an **X-overlap**, both starts lie in the interior of the opposite edge, so each boundary receives one new vertex.
+
+  .. figure:: fig/x_overlaps.png
+     :align: center
+     :alt: Four pairs of collinear edges overlapping between their start vertices
+
+     Four X-overlaps. The dashed gray line shows the common supporting line.
+     The overlap runs between :math:`P_1` and :math:`Q_1`.
+
+- For a **T-overlap**, only one start lies in the interior of the opposite edge, so one new vertex is inserted.
+
+  .. figure:: fig/t_overlaps.png
+     :align: center
+     :alt: Three configurations in which only one start lies inside the other collinear edge
+
+     Three T-overlaps. In the first two plots, :math:`P_1` lies inside the
+     other edge. In the last plot, :math:`Q_1` lies inside the other edge.
+
+
+  .. figure:: fig/t_overlaps2.png
+     :align: center
+     :alt: Three configurations in which only one start lies inside the other collinear edge
+
+     Three T-overlaps. In the first two plots, :math:`P_1` lies inside the
+     other edge. In the last plot, :math:`Q_1` lies inside the other edge.
+
+- For a **V-overlap**, the starts coincide and can be linked directly. 
+
+  .. figure:: fig/v_overlaps.png
+     :align: center
+     :alt: Three pairs of collinear edges with coincident start vertices
+
+     Three V-overlaps. The first pair points in opposite directions and
+     shares only its start point. The second and third pairs point in the
+     same direction and share the shorter edge.
+
+
+Labelling phase
+^^^^^^^^^^^^^^^
+
+After the intersection phase, every shared point has a vertex on each
+boundary, and the two vertices are linked. The labelling phase first
+determines how the boundaries meet. It then marks where a walk along each
+boundary enters or exits the interior of the other polygon. 
+
+Classifying an intersection vertex
+""""""""""""""""""""""""""""""""""
+
+At a shared point :math:`I`, let :math:`P^-` and :math:`P^+` be its
+predecessor and successor on :math:`P`. 
+Define :math:`Q^-` and :math:`Q^+` in the same way on :math:`Q`. 
+To classify the contact, 
+compare the two neighbours of :math:`Q` with the directed path :math:`P^- \to I \to P^+`.
+
+The signed area of a triangle tells us whether a point lies to the left
+or right of a directed edge. For a left turn at :math:`I`, a point is
+locally on the left if it lies to the left of both incident edges. For a
+right turn, a point is locally on the right if it lies to the right of
+both edges. For a straight path, either edge gives the same side.
+
+- **Crossing.** If :math:`Q^-` and :math:`Q^+` lie on opposite sides, the
+  walk crosses the other boundary at :math:`I`.
+- **Bouncing.** If they lie on the same side, the boundaries touch at
+  :math:`I` and the walk stays on the same side.
+
+An incident edge is shared when its endpoints are linked to consecutive
+vertices on the other boundary. Carpio checks these links before testing
+the local sides in ``relativeSide()`` and ``classify()``.
+
+Labelling a shared chain
+""""""""""""""""""""""""
+
+When consecutive edges are shared, consider their vertices as one chain.
+Along :math:`P`, the first vertex changes from left or right to *on*
+the boundary of :math:`Q`. The intermediate vertices are *on/on*, and
+the last vertex changes from *on* to left or right. Compare the sides
+before and after the chain:
+
+- **Delayed crossing.** The sides differ, as in left/on followed by
+  on/right. The walk changes side across the chain.
+- **Delayed bouncing.** The sides match, as in left/on followed by
+  on/left. The walk returns to the same side.
+
+``labelIntersections()`` stores the delayed label at both ends, clears
+the intermediate marks on the chain, and copies the classifications
+to the linked vertices on the other boundary.
+
+Marking entries and exits
+"""""""""""""""""""""""""
+
+``markEntries()`` walks each boundary that needs crossing marks, starting
+at a vertex away from the other boundary. An even-odd test sets the initial
+state. A walk that starts outside is ready to enter, and a walk that starts
+inside is ready to exit. At a crossing, the algorithm records ``ENTRY`` or
+``EXIT`` and flips the state. A bounce leaves the state unchanged. If
+every vertex is shared, the midpoint of a non-overlapping edge can serve
+as the starting point. Completely coincident boundaries are handled by
+the separate ring-selection logic.
+
+The two ends of a delayed crossing receive the same entry or exit mark,
+since the state changes once across the chain. For intersection, an
+exiting chain uses its first endpoint as the crossing, and an entering
+chain uses its last. A delayed bounce flips the state at each end, so
+the state after the chain agrees with the state before it. The candidate
+pass promotes a delayed-bounce endpoint when both boundaries select the
+linked pair. It can also split a point contact into two linked crossings
+when both boundaries mark it as a split candidate. The union uses the
+complementary rules for which boundary pieces to keep.
+
+
+
+.. [FHP2019] Foster, Hormann, and Popa (2019).
+   Clipping simple polygons with degenerate intersections.
+   https://doi.org/10.1016/j.cagx.2019.100007

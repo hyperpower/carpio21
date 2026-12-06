@@ -7,10 +7,10 @@
 namespace carpio {
 
 template<class TYPE>
-class ClippingVertex_ {
+class ClippingNode_ {
 public:
     using Point = Point_<TYPE, 2>;
-    using Self = ClippingVertex_<TYPE>;
+    using Self = ClippingNode_<TYPE>;
     using pNode = Self*;
 
     Point p;                        ///< Vertex coordinates.
@@ -21,14 +21,14 @@ public:
     bool intersection = false;      ///< Whether this vertex marks an intersection.
     double alpha = -1.0;            ///< Relative position on the original edge.
     IntersectionLabel label = IntersectionLabel::NONE;
-    EntryExitLabel enex = EntryExitLabel::NEITHER;
+    EntryExitLabel enex     = EntryExitLabel::NEITHER;
 
-    ClippingVertex_() = default;
+    ClippingNode_() = default;
 
-    ClippingVertex_(const TYPE& x, const TYPE& y) : p(x, y) {
+    ClippingNode_(const TYPE& x, const TYPE& y) : p(x, y) {
     }
 
-    ClippingVertex_(const Point& point, double alpha = -1.0)
+    ClippingNode_(const Point& point, double alpha = -1.0)
         : p(point), intersection(alpha > -1.0), alpha(alpha) {
     }
 };
@@ -42,7 +42,7 @@ public:
 template<class TYPE>
 class ClippingVertexIterator_ {
 public:
-    using Vertex = ClippingVertex_<TYPE>;
+    using Vertex = ClippingNode_<TYPE>;
     using pNode = typename Vertex::pNode;
 
     class iterator {

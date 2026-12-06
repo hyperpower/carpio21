@@ -11,7 +11,7 @@ namespace carpio {
 template<class TYPE>
 class ClippingEdge_ {
 public:
-    using Vertex = ClippingVertex_<TYPE>;
+    using Vertex = ClippingNode_<TYPE>;
     using pNode = typename Vertex::pNode;
 
     pNode one;  ///< Start vertex.
@@ -33,8 +33,8 @@ public:
  * @param alpha Relative position on the original edge, or -1 for immediate insertion.
  */
 template<class TYPE>
-void InsertVertex(ClippingVertex_<TYPE>* vertex,
-                  ClippingVertex_<TYPE>* current,
+void InsertVertex(ClippingNode_<TYPE>* vertex,
+                  ClippingNode_<TYPE>* current,
                   double alpha = -1.0) {
     auto successor = current->next;
     if (alpha > -1.0) {
@@ -53,7 +53,7 @@ void InsertVertex(ClippingVertex_<TYPE>* vertex,
  * @brief Inserts a vertex along an edge using the vertex's relative position.
  */
 template<class TYPE>
-void InsertVertex(ClippingVertex_<TYPE>* vertex, const ClippingEdge_<TYPE>& edge) {
+void InsertVertex(ClippingNode_<TYPE>* vertex, const ClippingEdge_<TYPE>& edge) {
     InsertVertex(vertex, edge.one, vertex->alpha);
 }
 

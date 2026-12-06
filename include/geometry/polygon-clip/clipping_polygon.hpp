@@ -15,25 +15,32 @@ namespace carpio {
 /**
  * @brief Owns a circular polygon boundary and its clipping vertices.
  *
- * Use the polygon's editing methods to keep the boundary and its point chain
- * in sync. Vertex handles remain valid until their vertex is removed.
+ * Vertex handles remain valid until their vertex is removed.
  */
 template<class TYPE>
-class ClippingPolygon_ : protected Polygon_<TYPE, 2> {
+class ClippingPolygon_ {
 public:
     using Base = Polygon_<TYPE, 2>;
     using Point = typename Base::Point;
     using PointChain = typename Base::PointChain;
-    using Vertex = ClippingVertex_<TYPE>;
+    using Vertex = ClippingNode_<TYPE>;
     using pNode = typename Vertex::pNode;
     using Edge = ClippingEdge_<TYPE>;
     using VertexIterator = ClippingVertexIterator_<TYPE>;
     using EdgeIterator = ClippingEdgeIterator_<TYPE>;
     
-    using Base::closed;
-    using Base::empty;
-    using Base::size;
-    
+    bool closed() const {
+        return true;
+    }
+
+    bool empty() const {
+        return _vertices.empty();
+    }
+
+    unsigned int size() const {
+        return static_cast<unsigned int>(_vertices.size());
+    }
+
     ClippingPolygon_() = default;
 
     explicit ClippingPolygon_(const PointChain& points) {
@@ -75,7 +82,7 @@ public:
     }
 
     pNode newVertex(const Point& point, bool source = false) {
-        auto vertex = addVertex(point, -1.0, this->_lpoints.end());
+        auto vertex = &_vertices.emplace_back(point);
         vertex->source = source;
         if (_root) {
             InsertVertex(vertex, _root->prev);
@@ -88,7 +95,7 @@ public:
 
     /** @brief Inserts an owned vertex along an edge of this polygon. */
     pNode insertVertex(const Point& point, const Edge& edge, double alpha) {
-        if (!edge.one || findPoint(edge.one) == this->_lpoints.end()) {
+        if (!edge.one || findVertex(edge.one) == _vertices.end()) {
             throw std::invalid_argument("Edge start must belong to this polygon");
         }
         auto successor = edge.one->next;
@@ -97,26 +104,22 @@ public:
                 successor = successor->next;
             }
         }
-        auto pointPosition = successor == _root ? this->_lpoints.end() : findPoint(successor);
-        auto vertex = addVertex(point, alpha, pointPosition);
+        auto vertex = &_vertices.emplace_back(point, alpha);
         InsertVertex(vertex, successor->prev);
         return vertex;
     }
 
     void removeVertex(pNode vertex) {
-        auto owned = std::find_if(_vertices.begin(), _vertices.end(),
-                                  [vertex](const Vertex& item) { return &item == vertex; });
+        auto owned = findVertex(vertex);
         if (owned == _vertices.end()) {
             return;
         }
-        auto position = findPoint(vertex);
         unlink(*owned);
         if (_root == vertex) {
             _root = vertex->next == vertex ? nullptr : vertex->next;
         }
         vertex->prev->next = vertex->next;
         vertex->next->prev = vertex->prev;
-        this->_lpoints.erase(position);
         _vertices.erase(owned);
     }
 
@@ -125,7 +128,6 @@ public:
             unlink(vertex);
         }
         _vertices.clear();
-        this->_lpoints.clear();
         _root = nullptr;
     }
 
@@ -206,7 +208,6 @@ public:
     }
 
 private:
-    using PointIterator = typename PointChain::iterator;
     using WidePoint = Point_<long double, 2>;
 
     std::list<Vertex> _vertices;
@@ -214,7 +215,6 @@ private:
 
     void swap(ClippingPolygon_& other) noexcept {
         _vertices.swap(other._vertices);
-        this->_lpoints.swap(other._lpoints);
         std::swap(_root, other._root);
     }
 
@@ -225,26 +225,9 @@ private:
         vertex.neighbour = nullptr;
     }
 
-    PointIterator findPoint(pNode target) {
-        auto position = this->_lpoints.begin();
-        for (auto vertex : vertices()) {
-            if (vertex == target) {
-                return position;
-            }
-            ++position;
-        }
-        return this->_lpoints.end();
-    }
-
-    pNode addVertex(const Point& point, double alpha, PointIterator position) {
-        _vertices.emplace_back(point, alpha);
-        try {
-            this->_lpoints.insert(position, point);
-        } catch (...) {
-            _vertices.pop_back();
-            throw;
-        }
-        return &_vertices.back();
+    typename std::list<Vertex>::iterator findVertex(pNode target) {
+        return std::find_if(_vertices.begin(), _vertices.end(),
+                            [target](const Vertex& item) { return &item == target; });
     }
 
     pNode nonIntersectionVertex() const {

@@ -3,6 +3,8 @@
 
 #include <iostream>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 #include <fstream>
 #include <sstream>              // for std::ostringstream
@@ -293,7 +295,36 @@ public:
 
 
 class Gnuplot {
+    // Point types for Cairo terminals, including pngcairo.
+    static constexpr std::pair<std::string_view, int> point_types[] = {
+        {"dot", 0},
+        {"plus", 1},
+        {"cross", 2},
+        {"star", 3},
+        {"open_square", 4},
+        {"filled_square", 5},
+        {"open_circle", 6},
+        {"filled_circle", 7},
+        {"open_triangle", 8},
+        {"filled_triangle", 9},
+        {"open_inverted_triangle", 10},
+        {"filled_inverted_triangle", 11},
+        {"open_diamond", 12},
+        {"filled_diamond", 13},
+        {"open_pentagon", 14},
+        {"filled_pentagon", 15},
+    };
+
 public:
+    static constexpr int point_type(std::string_view name) {
+        for (const auto& [point_name, number] : point_types) {
+            if (point_name == name) {
+                return number;
+            }
+        }
+        throw std::invalid_argument("Unknown Gnuplot point type");
+    }
+
     typedef std::shared_ptr<GnuplotActor> spActor;
     typedef std::list<std::shared_ptr<GnuplotActor> > list_spActor;
 protected:
