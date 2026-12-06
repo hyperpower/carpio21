@@ -1,5 +1,5 @@
-#ifndef _CLIPPING_VERTEX_HPP_
-#define _CLIPPING_VERTEX_HPP_
+#ifndef _CLIPPING_NODE_HPP_
+#define _CLIPPING_NODE_HPP_
 
 #include "geometry/objects/basic/point.hpp"
 #include "clipping_define.hpp"

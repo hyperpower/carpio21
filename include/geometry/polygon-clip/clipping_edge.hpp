@@ -1,7 +1,7 @@
 #ifndef _CLIPPING_EDGE_HPP_
 #define _CLIPPING_EDGE_HPP_
 
-#include "clipping_vertex.hpp"
+#include "clipping_node.hpp"
 
 namespace carpio {
 

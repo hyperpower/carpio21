@@ -39,6 +39,7 @@ public:
 	static const St Dim = DIM;
 	typedef SegmentTag Tag;
 	typedef TYPE Vt;
+	using ValueType = Vt;
 	typedef TYPE coord_value_type;
 	typedef Vt& ref_Vt;
 	typedef const Vt& const_ref_Vt;

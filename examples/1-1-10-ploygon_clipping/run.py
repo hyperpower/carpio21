@@ -7,6 +7,7 @@ import runtool as RT
 
 FILE_ORIGINAL = [
     "main.cpp",
+    "edge_intersections_plot.hpp",
     "CMakeLists.txt",
     "run.py",
     "report.rst",

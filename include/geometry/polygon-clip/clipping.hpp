@@ -98,7 +98,7 @@ public:
 protected:
     using Point = typename Polygon::Point;
     using Edge = typename Polygon::Edge;
-    using Node = typename Polygon::pNode;
+    using pNode = typename Polygon::pNode;
     using Rings = std::vector<Polygon>;
     using WidePoint = Point_<long double, 2>;
     static constexpr long double tolerance = 1e-9L;
@@ -138,8 +138,8 @@ protected:
     enum class Side { Left, Right, Previous, Next };
 
     struct Candidates {
-        std::unordered_map<Node, Polygon*> split;
-        std::unordered_set<Node> crossing;
+        std::unordered_map<pNode, Polygon*> split;
+        std::unordered_set<pNode> crossing;
     };
 
     static Rings build(const Components& components) {
@@ -150,7 +150,7 @@ protected:
                 throw std::invalid_argument("Clipping requires closed point chains");
             }
             Polygon ring;
-            Node last = nullptr;
+            pNode last = nullptr;
             for (const auto& point : component) {
                 if (!last || last->p != point) {
                     last = ring.newVertex(point, true);
@@ -166,7 +166,7 @@ protected:
         return rings;
     }
 
-    static void link(Node first, Node second) {
+    static void link(pNode first, pNode second) {
         first->neighbour = second;
         second->neighbour = first;
         first->intersection = true;
@@ -181,11 +181,43 @@ protected:
     }
 
     static void computeIntersections(Rings& first, Rings& second) {
+        computeIntersections(first, second, [](pNode, pNode) {});
+    }
+
+    // Report linked pairs in the edge-pair traversal order.
+    template<class OnIntersection>
+    static void computeIntersections(Rings& first, Rings& second, OnIntersection onIntersection) {
+        const auto linkIntersection = [&](pNode p, pNode q) {
+            link(p, q);
+            onIntersection(p, q);
+        };
         using Kind = IntersectionType;
+        #ifdef DEBUG_TRACE
+        std::cout << "Computing intersections..." << std::endl;
+        int PRingIndex = 0;
+        int QRingIndex = 0;
+        int PEdgeIndex = 0;
+        int QEdgeIndex = 0;
+        #endif
         for (auto& p : first) {
+            #ifdef DEBUG_TRACE
+            std::cout << "  Ring P" << PRingIndex++ << std::endl;
+            PEdgeIndex = 0;
+            #endif
             for (auto edgeP : p.edges(SOURCE)) {
+                #ifdef DEBUG_TRACE
+                std::cout << "    Edge P" << PEdgeIndex++ << std::endl;
+                QRingIndex = 0;
+                #endif
                 for (auto& q : second) {
+                    #ifdef DEBUG_TRACE
+                    std::cout << "  Ring Q" << QRingIndex++ << std::endl;
+                    QEdgeIndex = 0;
+                    #endif
                     for (auto edgeQ : q.edges(SOURCE)) {
+                        #ifdef DEBUG_TRACE
+                        std::cout << "    Edge Q" << QEdgeIndex++ << std::endl;
+                        #endif
                         const auto hit = IntersectClippingSegments(
                             edgeP.one->p, edgeP.two->p,
                             edgeQ.one->p, edgeQ.two->p, tolerance);
@@ -194,25 +226,25 @@ protected:
                         switch (hit.type) {
                             case Kind::X_INTERSECTION: {
                                 const auto point = interpolate(edgeP, hit.alpha);
-                                link(p.insertVertex(point, edgeP, alpha),
-                                     q.insertVertex(point, edgeQ, beta));
+                                linkIntersection(p.insertVertex(point, edgeP, alpha),
+                                                 q.insertVertex(point, edgeQ, beta));
                                 break;
                             }
                             case Kind::X_OVERLAP:
-                                link(edgeP.one, q.insertVertex(edgeP.one->p, edgeQ, beta));
-                                link(p.insertVertex(edgeQ.one->p, edgeP, alpha), edgeQ.one);
+                                linkIntersection(edgeP.one, q.insertVertex(edgeP.one->p, edgeQ, beta));
+                                linkIntersection(p.insertVertex(edgeQ.one->p, edgeP, alpha), edgeQ.one);
                                 break;
                             case Kind::T_INTERSECTION_P:
                             case Kind::T_OVERLAP_P:
-                                link(p.insertVertex(edgeQ.one->p, edgeP, alpha), edgeQ.one);
+                                linkIntersection(p.insertVertex(edgeQ.one->p, edgeP, alpha), edgeQ.one);
                                 break;
                             case Kind::T_INTERSECTION_Q:
                             case Kind::T_OVERLAP_Q:
-                                link(edgeP.one, q.insertVertex(edgeP.one->p, edgeQ, beta));
+                                linkIntersection(edgeP.one, q.insertVertex(edgeP.one->p, edgeQ, beta));
                                 break;
                             case Kind::V_INTERSECTION:
                             case Kind::V_OVERLAP:
-                                link(edgeP.one, edgeQ.one);
+                                linkIntersection(edgeP.one, edgeQ.one);
                                 break;
                             case Kind::NO_INTERSECTION:
                                 break;
@@ -227,43 +259,43 @@ protected:
         return OrientSimple2D(WidePoint(a), WidePoint(b), WidePoint(c));
     }
 
-    static Side relativeSide(Node other, Node vertex) {
-        const auto before = vertex->prev;
-        const auto after = vertex->next;
+    static Side relativeSide(pNode other, pNode current) {
+        const auto before = current->prev;
+        const auto after  = current->next;
         if (before->neighbour == other) return Side::Previous;
-        if (after->neighbour == other) return Side::Next;
+        if (after->neighbour  == other) return Side::Next;
 
-        const auto incoming = area(other->p, before->p, vertex->p);
-        const auto outgoing = area(other->p, vertex->p, after->p);
-        if (area(before->p, vertex->p, after->p) > 0) {
+        const auto incoming = area(other->p, before->p, current->p);
+        const auto outgoing = area(other->p, current->p, after->p);
+        if (area(before->p, current->p, after->p) > 0) {
             return incoming > 0 && outgoing > 0 ? Side::Left : Side::Right;
         }
         return incoming < 0 && outgoing < 0 ? Side::Right : Side::Left;
     }
 
-    static IntersectionLabel classify(Node vertex) {
-        auto before = relativeSide(vertex->neighbour->prev, vertex);
-        auto after = relativeSide(vertex->neighbour->next, vertex);
-        if ((before == Side::Next && after == Side::Previous)
-            || (before == Side::Previous && after == Side::Next)) {
+    static IntersectionLabel classify(pNode vertex) {
+        auto before_side = relativeSide(vertex->neighbour->prev, vertex);
+        auto after_side  = relativeSide(vertex->neighbour->next, vertex);
+        if (   (before_side == Side::Next     && after_side == Side::Previous)
+            || (before_side == Side::Previous && after_side == Side::Next)) {
             return ON_ON;
         }
-        if (after == Side::Next || after == Side::Previous) {
-            std::swap(before, after);
+        if (after_side == Side::Next || after_side == Side::Previous) {
+            std::swap(before_side, after_side);
         }
-        if (before == Side::Next) {
-            return after == Side::Right ? LEFT_ON : RIGHT_ON;
+        if (before_side == Side::Next) {
+            return after_side == Side::Right ? LEFT_ON : RIGHT_ON;
         }
-        if (before == Side::Previous) {
-            return after == Side::Right ? ON_LEFT : ON_RIGHT;
+        if (before_side == Side::Previous) {
+            return after_side == Side::Right ? ON_LEFT : ON_RIGHT;
         }
-        return before == after ? BOUNCING : CROSSING;
+        return before_side == after_side ? BOUNCING : CROSSING;
     }
 
     static void labelIntersections(Rings& rings) {
         for (auto& ring : rings) {
             for (auto vertex : ring.vertices(INTERSECTION)) {
-                vertex->label = classify(vertex);
+                vertex->label = classify(vertex); 
             }
             for (auto start : ring.vertices(INTERSECTION)) {
                 if (start->label != LEFT_ON && start->label != RIGHT_ON) continue;
@@ -440,7 +472,7 @@ protected:
         for (const auto& ring : first) limit += ring.size();
         for (const auto& ring : second) limit += ring.size();
 
-        std::unordered_set<Node> visited;
+        std::unordered_set<pNode> visited;
         for (const auto& ring : first) {
             for (auto start : ring.vertices(CROSSING_INTERSECTION)) {
                 if (visited.contains(start)) continue;

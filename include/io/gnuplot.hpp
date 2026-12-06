@@ -786,6 +786,24 @@ public:
         cmd(cmdstr.str());
         return *this;
     }
+    /// Set a tagged object using gnuplot object syntax.
+    Gnuplot& set_object(int tag, const std::string& definition) {
+        ASSERT(tag > 0);
+        cmd("set object " + std::to_string(tag) + " " + definition);
+        return *this;
+    }
+
+    /// Set a rectangle from two opposite corners in plot coordinates.
+    Gnuplot& set_object_rectangle(int tag, double x1, double y1, double x2, double y2,
+                                  const std::string& append = "") {
+        std::ostringstream definition;
+        definition << "rect from " << x1 << "," << y1 << " to " << x2 << "," << y2;
+        if (!append.empty()) {
+            definition << " " << append;
+        }
+        return set_object(tag, definition.str());
+    }
+
     template<class POINTS>
     Gnuplot& set_object2d(
             int                tag,
@@ -855,6 +873,20 @@ public:
                 << font << "," << fontsize << "'" << " size " << x << ", " << y << " " << str_add;
         cmd(sst.str());
         cmd("set output '" + filename + ".png'");
+        return *this;
+    }
+
+    Gnuplot& set_terminal_svg(const std::string& filename,
+                             double x = 1200, double y = 900,
+                             const std::string& font = "Fira Code",
+                             double fontsize = 20,
+                             const std::string& str_add = "") {
+        this->terminal_std = "svg";
+        std::ostringstream sst;
+        sst << "set terminal " << this->terminal_std << " size " << x << ", " << y
+            << " enhanced font '" << font << "," << fontsize << "' " << str_add;
+        cmd(sst.str());
+        cmd("set output '" + filename + ".svg'");
         return *this;
     }
 

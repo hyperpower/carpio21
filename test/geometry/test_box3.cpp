@@ -20,7 +20,6 @@ typedef Line_<double>       Line;
 
 typedef PointChain_<double, 3> PointChain;
 //typedef GGnuplotActor_<double, 2> GA;
-typedef GGnuplotActorMaker_<double, 2> GAM;
 
 TEST(bezier, mkdir){
     // Do not disable this test

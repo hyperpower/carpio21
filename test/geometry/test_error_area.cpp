@@ -6,6 +6,7 @@
 #include "geometry/polygon-clip/polygon_boolean.hpp"
 #include "gtest/gtest.h"
 
+#include <array>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -18,7 +19,6 @@ typedef Point_<double, 2> Point2;
 typedef Box_<double, 2>   Box2;
 typedef Circle_<double>   Circle;
 typedef Line_<double>     Line;
-typedef GGnuplotActorMaker_<double, 2> GAM;
 typedef PointChain_<double, 2> PointChain;
 
 double TotalArea(const std::vector<PointChain>& polygons) {
@@ -104,33 +104,30 @@ void PlotErrorAreaCase(
               << "  error area        : " << error_area << "\n";
 
     Gnuplot gnu;
-    GAM gam;
     gnu.set_xrange(-0.2 * dx, 1.2 * dx);
     gnu.set_yrange(-0.2 * dy, 1.2 * dy);
     gnu.set_equal_aspect_ratio();
     gnu.set_terminal_png("./fig/" + name);
 
-    auto acell = gam.lines(cell);
-    acell->style() = "with lines lw 2 lc 8";
+    auto acell = ToGnuplotActor(cell);
+    acell.style() = "with lines lw 2 lc 8";
     gnu.add(acell);
 
     auto acircle = ToGnuplotActor(circle);
     acircle.style() = "with lines lw 2 lc 1";
     gnu.add(acircle);
 
-    auto aline = gam.lines(line, -1.2 * dx, 1.2 * dx);
-    aline->style() = "with lines lw 3 lc 6";
+    auto aline = ToGnuplotActor(line, std::array{1.2 * dx, -1.2 * dx});
+    aline.style() = "with lines lw 3 lc 6";
     gnu.add(aline);
 
     if (negative_points.size() >= 2) {
-        auto apolygon = gam.lines(
-                negative_points.begin(), negative_points.end(), 2, true);
-        apolygon->style() = "with lines lw 3 lc 2";
+        auto apolygon = ToGnuplotActor(PointChain(negative_points, true));
+        apolygon.style() = "with lines lw 3 lc 2";
         gnu.add(apolygon);
 
-        auto apoints = gam.points(
-                negative_points.begin(), negative_points.end(), 7);
-        apoints->style() = "with points pt 7 ps 1.5 lc 7";
+        auto apoints = ToGnuplotActor(negative_points);
+        apoints.style() = "with points pt 7 ps 1.5 lc 7";
         gnu.add(apoints);
     }
 

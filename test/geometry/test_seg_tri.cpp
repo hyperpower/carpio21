@@ -1,4 +1,5 @@
-#include "geometry/geometry.hpp"
+#include "geometry/io/ggnuplot_actor_maker.hpp"
+#include "geometry/operation/boolean/segment_triangle.hpp"
 #include "gtest/gtest.h"
 #include <thread>
 
@@ -10,7 +11,6 @@ const St dim = 3;
 typedef Point_<double, dim> Point;
 typedef Point_<double, 3> Point3;
 typedef Point_<double, 2> Point2;
-typedef GGnuplotActorMaker_<double, 2> GAM;
 typedef Triangle_<double, 2> Tri2;
 typedef Segment_<double, 2> Seg2;
 typedef IntersectionSegTri_<double, 2> Inter;
@@ -23,13 +23,12 @@ TEST(segtri, orientation){
 
 void plot_triangle_by_code(Gnuplot& gnu, const Tri2& t, int code0, int code1){
     // input location code
-    GAM gam;
     for(int i = 0; i < 3; i++){
-        GAM::spActor actor = gam.points(t[i], -1);
+        auto actor = ToGnuplotActor(t[i]);
         if((code0 == i) || (code1 == i)){
-            actor->style() = "with points pt 5 ps 1 lc rgb \"blue\"";
+            actor.style() = "with points pt 5 ps 1 lc rgb \"blue\"";
         }else{
-            actor->style() = "with points pt 2 ps 1 lc rgb \"web-blue\"";
+            actor.style() = "with points pt 2 ps 1 lc rgb \"web-blue\"";
         }
         gnu.add(actor);
     }
@@ -41,25 +40,24 @@ void plot_triangle_by_code(Gnuplot& gnu, const Tri2& t, int code0, int code1){
         auto& pair = arridx[i];    
         auto& p0 = t[pair[0]];
         auto& p1 = t[pair[1]];
-        auto actor = gam.arrows(p0,p1);
+        auto actor = ToGnuplotActorVector(Seg2(p0, p1));
         if((code0 == i + 3) || (code1 == i + 3)){
             // std::cout << "T edge = " << i + 3 << "intersect" << std::endl;
-            actor->style() = "with vectors lw 3 lc rgb \"blue\"";
+            actor.style() = "with vectors lw 3 lc rgb \"blue\"";
         }else{
-            actor->style() = "with vectors lc rgb \"web-blue\"";
+            actor.style() = "with vectors lc rgb \"web-blue\"";
         }
         gnu.add(actor);
     }
 }
 
 void plot_segment_by_code(Gnuplot& gnu, const Seg2& seg, int code0, int code1){
-    GAM gam;
     for(int i = 0; i < 2; i++){
-        GAM::spActor actor = gam.points(seg[i], 1);
+        auto actor = ToGnuplotActor(seg[i]);
         if((code0 == i) || (code1 == i)){
-            actor->style() = "with points pt 6 ps 2 lc variable";
+            actor.style() = "with points pt 6 ps 2 lc 1";
         }else{
-            actor->style() = "with points pt 2 ps 1 lc variable";
+            actor.style() = "with points pt 2 ps 1 lc 1";
         }
         gnu.add(actor);
     }
@@ -68,12 +66,12 @@ void plot_segment_by_code(Gnuplot& gnu, const Seg2& seg, int code0, int code1){
         // auto& pair = arridx[i];    
         auto& p0 = seg[0];
         auto& p1 = seg[1];
-        auto actor = gam.arrows(p0,p1, 1);
+        auto actor = ToGnuplotActorVector(Seg2(p0, p1));
         if((code0 == 2) || (code1 == 2)){
             // std::cout << "S edge = " << i << "intersect" << std::endl;
-            actor->style() = "with vectors lw 3 lc variable";
+            actor.style() = "with vectors lw 3 lc 1";
         }else{
-            actor->style() = "with vectors lc variable";
+            actor.style() = "with vectors lc 1";
         }
         gnu.add(actor);
     }

@@ -1,8 +1,10 @@
+#include <array>
 #include <iostream>
 #include <memory>
 #include <cmath>
 #include <string>
-#include "geometry/geometry.hpp"
+#include "geometry/io/ggnuplot_actor_maker.hpp"
+#include "geometry/operation/boolean/segment_triangle.hpp"
 
 using namespace carpio;
 
@@ -11,8 +13,6 @@ typedef Segment_<double, 2>            Seg2;
 typedef Triangle_<double, 2>           Tri2;
 typedef Box_<double, 2>                Box2;
 typedef Line_<double>                  Line;
-typedef GGnuplotActor_<double, 2>      GA;
-typedef GGnuplotActorMaker_<double, 2> GAM;
 typedef IntersectionSegTri_<double, 2> Inter;
 
 
@@ -82,7 +82,6 @@ void test_on_t12(const Tri2& t){
 
 void plot_intersection(const std::string& fname, const Tri2& t, const Seg2& s){
     Gnuplot gnu;
-    GAM gam;
     gnu.set_xrange(Xlim[0], Xlim[1]+0.5);
     gnu.set_yrange(Ylim[0], Ylim[1]);
     gnu.set_equal_aspect_ratio();
@@ -117,14 +116,14 @@ void plot_intersection(const std::string& fname, const Tri2& t, const Seg2& s){
     }
     if(inter.has_intersect_point(0)){
         auto ip = inter.get_intersect_point(0);
-        GAM::spActor actor = gam.points(ip, -1);
-        actor->style() = "with points pt 2 ps 4 lc rgb \"red\"";
+        auto actor = ToGnuplotActor(ip);
+        actor.style() = "with points pt 2 ps 4 lc rgb \"red\"";
         gnu.add(actor);
     }
     if(inter.has_intersect_point(1)){
         auto ip = inter.get_intersect_point(1);
-        GAM::spActor actor = gam.points(ip, -1);
-        actor->style() = "with points pt 2 ps 4 lc rgb \"red\"";
+        auto actor = ToGnuplotActor(ip);
+        actor.style() = "with points pt 2 ps 4 lc rgb \"red\"";
         gnu.add(actor);
     }
     gnu.set_label(1, "Location Code1 = " + ToString(l0), 1.1, 1.3, "front font \",10\"");
@@ -142,23 +141,22 @@ void plot_intersection(const std::string& fname, const Tri2& t, const Seg2& s){
 void plot_emphasis_by_segment_code(Gnuplot& gnu, const Seg2& s, 
                                  int code){
     std::cout << "intersection code  = " << code << std::endl;
-    GAM gam;
     switch(code){
         case 0:{
-            GAM::spActor actor = gam.points(s[0], -1);
-            actor->style() = "with points pt 7 ps 2 lc rgb \"green\"";
+            auto actor = ToGnuplotActor(s[0]);
+            actor.style() = "with points pt 7 ps 2 lc rgb \"green\"";
             gnu.add(actor);
         };break;
         case 1:{
-            GAM::spActor actor = gam.points(s[1], -1);
-            actor->style() = "with points pt 7 ps 2 lc rgb \"green\"";
+            auto actor = ToGnuplotActor(s[1]);
+            actor.style() = "with points pt 7 ps 2 lc rgb \"green\"";
             gnu.add(actor);
         };break;
         case 2:{
             Seg2 tseg(s[0], s[1]);
             tseg.scale(tseg.mid(), 0.6, 0.6);
-            GAM::spActor actor = gam.points(tseg.begin(), tseg.end());
-            actor->style() = "with lines lw 3 lc rgb \"green\"";
+            auto actor = ToGnuplotActor(tseg);
+            actor.style() = "with lines lw 3 lc rgb \"green\"";
             gnu.add(actor);
         };break;
     }
@@ -168,42 +166,41 @@ void plot_emphasis_by_triangle_code(Gnuplot& gnu, const Tri2& t,
                                      int lc, int code){
     std::cout << "loction      code  = " << lc << std::endl;
     std::cout << "intersection code  = " << code << std::endl;
-    GAM gam;
     switch(code){
         case 0:{
-            GAM::spActor actor = gam.points(t[0], -1);
-            actor->style() = "with points pt 6 ps 3 lc rgb \"blue\"";
+            auto actor = ToGnuplotActor(t[0]);
+            actor.style() = "with points pt 6 ps 3 lc rgb \"blue\"";
             gnu.add(actor);
         };break;
         case 1:{
-            GAM::spActor actor = gam.points(t[1], -1);
-            actor->style() = "with points pt 6 ps 3 lc rgb \"blue\"";
+            auto actor = ToGnuplotActor(t[1]);
+            actor.style() = "with points pt 6 ps 3 lc rgb \"blue\"";
             gnu.add(actor);
         };break;
         case 2:{
-            GAM::spActor actor = gam.points(t[2], -1);
-            actor->style() = "with points pt 6 ps 3 lc rgb \"blue\"";
+            auto actor = ToGnuplotActor(t[2]);
+            actor.style() = "with points pt 6 ps 3 lc rgb \"blue\"";
             gnu.add(actor);
         };break;
         case 3:{ //edge 0-1
             Seg2 tseg(t[0], t[1]);
             tseg.scale(tseg.mid(), 0.6, 0.6);
-            GAM::spActor actor = gam.points(tseg.begin(), tseg.end());
-            actor->style() = "with lines lw 3 lc rgb \"blue\"";
+            auto actor = ToGnuplotActor(tseg);
+            actor.style() = "with lines lw 3 lc rgb \"blue\"";
             gnu.add(actor);
         };break;
         case 4:{ //edge 0-2
             Seg2 tseg(t[0], t[2]);
             tseg.scale(tseg.mid(), 0.6, 0.6);
-            GAM::spActor actor = gam.points(tseg.begin(), tseg.end());
-            actor->style() = "with lines lw 3 lc rgb \"blue\"";
+            auto actor = ToGnuplotActor(tseg);
+            actor.style() = "with lines lw 3 lc rgb \"blue\"";
             gnu.add(actor);
         };break;
         case 5:{ //edge 0-2
             Seg2 tseg(t[1], t[2]);
             tseg.scale(tseg.mid(), 0.6, 0.6);
-            GAM::spActor actor = gam.points(tseg.begin(), tseg.end());
-            actor->style() = "with lines lw 3 lc rgb \"blue\"";
+            auto actor = ToGnuplotActor(tseg);
+            actor.style() = "with lines lw 3 lc rgb \"blue\"";
             gnu.add(actor);
         };break;
         case 6:{ // inside triangle
@@ -220,10 +217,9 @@ void plot_emphasis_by_triangle_code(Gnuplot& gnu, const Tri2& t,
 }
 
 void plot_triangle(Gnuplot& gnu, const Tri2& t){
-    GAM gam;
     for(int i = 0; i < 3; i++){
-        GAM::spActor actor = gam.points(t[i], -1);
-        actor->style() = "with points pt 2 ps 2 lc rgb \"web-blue\"";
+        auto actor = ToGnuplotActor(t[i]);
+        actor.style() = "with points pt 2 ps 2 lc rgb \"web-blue\"";
         gnu.add(actor);
     }
     // plot edge
@@ -234,25 +230,23 @@ void plot_triangle(Gnuplot& gnu, const Tri2& t){
         auto& pair = arridx[i];    
         auto& p0 = t[pair[0]];
         auto& p1 = t[pair[1]];
-        auto actor = gam.arrows(p0,p1);
-        actor->style() = "with vectors filled lw 2 lc rgb \"web-blue\"";
+        auto actor = ToGnuplotActorVector(Seg2(p0, p1));
+        actor.style() = "with vectors filled lw 2 lc rgb \"web-blue\"";
         gnu.add(actor);
     }
 }
 
 void plot_segment(Gnuplot& gnu, const Seg2& s){
-    GAM gam;
     // plot edge
-    auto actor = gam.arrows(s[0],s[1]);
-    actor->style() = "with vectors filled lw 2 lc rgb \"web-green\"";
+    auto actor = ToGnuplotActorVector(s);
+    actor.style() = "with vectors filled lw 2 lc rgb \"web-green\"";
     gnu.add(actor);
 }
 
 void plot_extend_line(Gnuplot& gnu, const Point2& p1, const Point2& p2){
-    GAM gam;
     Line l(p1, p2);
-    auto a = gam.lines(l, Xlim[0], Xlim[1]);
-    a->style() = "with lines lt 3 lw 2 lc rgb \"grey\"";
+    auto a = ToGnuplotActor(l, std::array{Xlim[1], Xlim[0]});
+    a.style() = "with lines lt 3 lw 2 lc rgb \"grey\"";
     gnu.add(a);
 }
 
@@ -309,13 +303,9 @@ int plot_segment_location(const std::string& fname, const Seg2& s){
     gnu.set_label(4, "3", 0.6, 0.0, "front font \",18\"");
     gnu.set_label(5, "3", 0.0, 0.6, "front font \",18\"");
     plot_extend_line(gnu, s[0], s[1]);
-    GAM gam;
-    auto a = gam.arrows(s[0], s[1]);
-    a->style() = "with vectors filled lw 2 lc rgb \"web-blue\"";
+    auto a = ToGnuplotActorVector(s);
+    a.style() = "with vectors filled lw 2 lc rgb \"web-blue\"";
     gnu.add(a);
-    // auto b = gam.lines_points(s);
-    // b->style() = "with points pt 2 ps 2 rgb \"web-blue\"";
-    // gnu.add(b);
     gnu.plot();
     return 0;
 }

@@ -19,6 +19,17 @@ edges. It does not cross itself.
 Each input may contain several simple polygons, with **disjoint boundaries**
 within that input.
 
+A simple example is shown in the figure below. The clip polygon is drawn in blue, 
+and the subject polygon is drawn in green. 
+
+.. _fig-polygon-clipping-input:
+
+.. figure:: fig/polygon_clipping_input.svg
+   :align: center
+   :alt: Blue clip polygon and green subject polygon
+
+   Example input polygons. The clip polygon is drawn in blue, and the subject polygon is drawn in green.
+
 We use the **even-odd rule** to determine the interior of each input. From a
 point off the boundary, draw a ray to infinity that avoids the vertices. The
 point is inside if the ray crosses the boundary an odd number of times. This
@@ -35,11 +46,55 @@ The problem follows Section 2 of [FHP2019]_.
 Algorithm Description
 ---------------------
 
-Following [FHP2019]_, the algorithm has three main phases:
+Following [FHP2019]_, the algorithm has 5 main phases:
 
-- **Intersection Phase**
-- **Labelling phase**
+- **Build Clipping Data Structure**: Build a data structure that represents the two input polygons and edges. 
+- **Intersection Phase**: Find the intersection points and segments of the polygons.
+- **Labelling phase**: 
 - **Tracing phase**
+- **Post-processing phase**: Build the output polygons from the labelled data structure.
+
+
+Build clipping data structure
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Before testing edges, a circular doubly linked list is built for each
+input boundary. Each clipping node stores its vertex coordinates (``p``),
+pointers to the previous and next nodes on the same ring (``prev`` and
+``next``), and a pointer to its paired node on the other boundary
+(``neighbour``). It also stores whether the vertex came from the input
+(``source``), whether it marks an intersection (``intersection``), its
+relative position along the original edge when available (``alpha``), the
+intersection classification (``label``), and the entry or exit mark
+(``enex``). :numref:`fig-clipping-node-card` shows how the links and clipping
+fields are displayed. The card labels the edge position ``beta`` for the
+second input.
+
+.. _fig-clipping-node-card:
+
+.. figure:: fig/clipping_node_card.svg
+   :align: center
+   :alt: Annotated card showing the fields and example values of a clipping node
+
+   An example node after intersection detection and labelling. The inserted
+   crossing node and its counterpart on the other boundary share the ID
+   ``I_01``.
+
+Using the same vertex coordinates as :numref:`fig-polygon-clipping-input`, we
+build one linked list for each input. :numref:`fig-clipping-nodes-input` shows the
+data structure of two linked lists.
+Every card is marked ``Original`` and the only
+links are ``prev`` and ``next`` within each list. The intersection flag and
+edge position are blank, ``neighbour`` is ``null``, and the classification
+and entry or exit mark are ``NONE`` and ``NEITHER``.
+
+.. _fig-clipping-nodes-input:
+
+.. figure:: fig/clipping_nodes_input.svg
+   :align: center
+   :alt: Nine blue and six green vertex cards linked within their own rings before intersection testing
+
+   Initial node diagram for the example input polygons.
 
 
 Intersection phase
@@ -65,7 +120,7 @@ The two parameters tell us where to insert or reuse a vertex.
 - **X-intersection.** Both parameters are strictly between zero and one.
   Insert a copy of :math:`I` into each boundary and link the two copies.
 
-  .. figure:: fig/x_intersections.png
+  .. figure:: fig/x_intersections.svg
      :align: center
      :alt: Four pairs of edges crossing at an interior point I
 
@@ -77,7 +132,7 @@ The two parameters tell us where to insert or reuse a vertex.
   between zero and one. Reuse the existing start vertex and insert its copy
   into the other boundary.
 
-  .. figure:: fig/t_intersections.png
+  .. figure:: fig/t_intersections.svg
      :align: center
      :alt: Four T-intersections with the start of one edge on the other edge
 
@@ -87,7 +142,7 @@ The two parameters tell us where to insert or reuse a vertex.
 - **V-intersection.** Both parameters are zero. Link the two existing start
   vertices.
 
-  .. figure:: fig/v_intersections.png
+  .. figure:: fig/v_intersections.svg
      :align: center
      :alt: Four V-intersections where the two edges share their start point
 
@@ -100,7 +155,7 @@ For **collinear edges**, project each start vertex onto the other edge to find i
 
 - For an **X-overlap**, both starts lie in the interior of the opposite edge, so each boundary receives one new vertex.
 
-  .. figure:: fig/x_overlaps.png
+  .. figure:: fig/x_overlaps.svg
      :align: center
      :alt: Four pairs of collinear edges overlapping between their start vertices
 
@@ -109,7 +164,7 @@ For **collinear edges**, project each start vertex onto the other edge to find i
 
 - For a **T-overlap**, only one start lies in the interior of the opposite edge, so one new vertex is inserted.
 
-  .. figure:: fig/t_overlaps.png
+  .. figure:: fig/t_overlaps.svg
      :align: center
      :alt: Three configurations in which only one start lies inside the other collinear edge
 
@@ -117,7 +172,7 @@ For **collinear edges**, project each start vertex onto the other edge to find i
      other edge. In the last plot, :math:`Q_1` lies inside the other edge.
 
 
-  .. figure:: fig/t_overlaps2.png
+  .. figure:: fig/t_overlaps2.svg
      :align: center
      :alt: Three configurations in which only one start lies inside the other collinear edge
 
@@ -126,13 +181,15 @@ For **collinear edges**, project each start vertex onto the other edge to find i
 
 - For a **V-overlap**, the starts coincide and can be linked directly. 
 
-  .. figure:: fig/v_overlaps.png
+  .. figure:: fig/v_overlaps.svg
      :align: center
      :alt: Three pairs of collinear edges with coincident start vertices
 
      Three V-overlaps. The first pair points in opposite directions and
      shares only its start point. The second and third pairs point in the
      same direction and share the shorter edge.
+
+
 
 
 Labelling phase

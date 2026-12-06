@@ -1,0 +1,192 @@
+#ifndef CARPIO_EXAMPLE_EDGE_INTERSECTIONS_PLOT_HPP
+#define CARPIO_EXAMPLE_EDGE_INTERSECTIONS_PLOT_HPP
+
+#include <algorithm>
+#include <array>
+#include <initializer_list>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+
+#include "example_define.hpp"
+#include "geometry/io/ggnuplot_actor_maker.hpp"
+#include "geometry/polygon-clip/clipping.hpp"
+
+namespace carpio {
+
+inline auto MakeArrow(const Point_<double, 2>& start, const Point_<double, 2>& end,
+               const std::string& style,
+               const std::string& color,
+               double head_size = 0.010) {
+    auto actor = ToGnuplotActorVector(Segment_<double, 2>(start, end));
+    actor.style("with vectors head noborder size screen " + std::to_string(head_size)
+                + ",20,125 " + style + " lc rgb '" + color + "'");
+    return actor;
+}
+
+struct EdgePair {
+    Point_<double, 2> p1, p2, q1, q2;
+};
+
+inline void AddPoint(Gnuplot& gnu, const Point_<double, 2>& point, std::string_view shape,
+              const std::string& color, double size) {
+    auto actor = ToGnuplotActor(point);
+    actor.style("with points pt " + std::to_string(Gnuplot::point_type(shape))
+                + " ps " + std::to_string(size) + " lw 2 lc rgb '" + color + "'");
+    gnu.add(actor);
+}
+
+inline void PlotEdgeIntersections(const std::string& filename,
+                           std::initializer_list<EdgePair> cases) {
+    using Point = Point_<double, 2>;
+
+    constexpr double html_width_px = 560.0;
+    constexpr double html_font_size_px = 16.0;
+    constexpr double endpoint_size = 0.4;
+    constexpr double endpoint_center_size = 0.27;
+    constexpr double outer_margin = 0.01;
+    constexpr double panel_gap = 0.01;
+    const double aspect_ratio = FigureAspectRatio(cases.size(), outer_margin, panel_gap);
+    const double panel_width = (1.0 - 2.0 * outer_margin) / aspect_ratio;
+    const auto size = FigureSizeForHtml(html_width_px, aspect_ratio, 3.0, html_font_size_px);
+    const double svg_font_size = html_font_size_px * size.width_px / html_width_px;
+    Gnuplot gnu;
+    gnu.set_terminal_svg("./fig/" + filename, size.width_px, size.height_px,
+                         "Palatino", svg_font_size, "background '#FFFFFF'");
+    gnu.set_equal_aspect_ratio();
+    gnu.set_xrange(-2.0, 2.0);
+    gnu.set_yrange(-2.0, 2.0);
+    gnu.cmd("set bmargin at screen " + std::to_string(outer_margin));
+    gnu.cmd("set tmargin at screen " + std::to_string(1.0 - outer_margin));
+    gnu.cmd("unset tics");
+    gnu.cmd("unset key");
+    gnu.cmd("unset border");
+    gnu.set_multiplot();
+
+    double left = outer_margin;
+    for (const auto& [p1, p2, q1, q2] : cases) {
+        gnu.cmd("set lmargin at screen " + std::to_string(left));
+        gnu.cmd("set rmargin at screen " + std::to_string(left + panel_width));
+        int label_id = 1;
+        const auto hit = IntersectClippingSegments(p1, p2, q1, q2);
+        if (hit.type == IntersectionType::NO_INTERSECTION) {
+            throw std::logic_error("Disjoint edges in " + filename);
+        }
+        const bool overlap = hit.type == IntersectionType::X_OVERLAP
+                          || hit.type == IntersectionType::T_OVERLAP_P
+                          || hit.type == IntersectionType::T_OVERLAP_Q
+                          || hit.type == IntersectionType::V_OVERLAP;
+        if (overlap) {
+            const std::array endpoints{p1, p2, q1, q2};
+            const Point direction = p2 - p1;
+            const auto [first, last] = std::minmax_element(endpoints.begin(), endpoints.end(),
+                [&](const Point& a, const Point& b) { return Dot(a, direction) < Dot(b, direction); });
+            const Point extension = (*last - *first) * 0.18;
+            auto guide = ToGnuplotActor(PointChain_<double, 2>(*first - extension, *last + extension));
+            guide.style("with lines lw 2 dt (7,5) lc rgb '#A0A0A0'");
+            gnu.add(guide);
+        }
+        gnu.add(MakeArrow(p1, p2, overlap ? "lw 7" : "lw 3.5", "#00A4EF"));
+        gnu.add(MakeArrow(q1, q2, overlap ? "lw 3" : "lw 4.5", "#81BC06"));
+        const bool shared_start = hit.type == IntersectionType::V_INTERSECTION;
+        const double start_label_offset = shared_start ? 0.0 : -0.38;
+        const bool p1_left = shared_start || (hit.alpha == 0 ? p2.x() > 0 : p1.x() < 0);
+        const bool p2_left = p2.x() < 0;
+        const bool q1_left = !shared_start && (hit.beta == 0 ? q2.x() > 0 : q1.x() < 0);
+        const bool q2_left = q2.x() < 0;
+        constexpr double overlap_label_offset = 0.33;
+        const double p_label_offset = overlap ? -overlap_label_offset : 0.0;
+        const double q_label_offset = overlap ? overlap_label_offset : 0.0;
+
+        AddPoint(gnu, p1, "filled_circle", "#00A4EF", endpoint_size);
+        gnu.set_label(label_id++, "P_{1}", p1.x() + (overlap ? 0.0 : p1_left ? -0.16 : 0.16),
+                      p1.y() + (!overlap && hit.alpha == 0 ? start_label_offset : p_label_offset),
+                      overlap ? "front center textcolor rgb '#00A4EF'"
+                      : p1_left ? "front right textcolor rgb '#00A4EF'"
+                              : "front left textcolor rgb '#00A4EF'");
+        AddPoint(gnu, p2, "filled_circle", "#00A4EF", endpoint_size);
+        AddPoint(gnu, p2, "filled_circle", "#FFFFFF", endpoint_center_size);
+        gnu.set_label(label_id++, "P_{2}", p2.x() + (overlap ? 0.0 : p2_left ? -0.16 : 0.16),
+                      p2.y() + p_label_offset,
+                      overlap ? "front center textcolor rgb '#00A4EF'"
+                      : p2_left ? "front right textcolor rgb '#00A4EF'"
+                              : "front left textcolor rgb '#00A4EF'");
+        AddPoint(gnu, q1, "filled_square", "#81BC06",
+                 hit.type == IntersectionType::V_OVERLAP ? 0.16 : endpoint_size);
+        gnu.set_label(label_id++, "Q_{1}", q1.x() + (overlap ? 0.0 : q1_left ? -0.16 : 0.16),
+                      q1.y() + (!overlap && hit.beta == 0 ? start_label_offset : q_label_offset),
+                      overlap ? "front center textcolor rgb '#81BC06'"
+                      : q1_left ? "front right textcolor rgb '#81BC06'"
+                              : "front left textcolor rgb '#81BC06'");
+        AddPoint(gnu, q2, "filled_square", "#81BC06", endpoint_size);
+        AddPoint(gnu, q2, "filled_square", "#FFFFFF", endpoint_center_size);
+        gnu.set_label(label_id++, "Q_{2}", q2.x() + (overlap ? 0.0 : q2_left ? -0.16 : 0.16),
+                      q2.y() + q_label_offset,
+                      overlap ? "front center textcolor rgb '#81BC06'"
+                      : q2_left ? "front right textcolor rgb '#81BC06'"
+                              : "front left textcolor rgb '#81BC06'");
+        if (!overlap) {
+            const Point intersection = p1 + (p2 - p1) * static_cast<double>(hit.alpha);
+            for (const Point offset : {Point(0.05, 0.05), Point(0.05, -0.05)}) {
+                auto stroke = ToGnuplotActor(Segment_<double, 2>(intersection - offset,
+                                                                intersection + offset));
+                stroke.style("with lines lw 2.5 lc rgb '#F35325'");
+                gnu.add(stroke);
+            }
+            const double label_dx = p1.x() == p2.x() || q1.x() == q2.x() ? 0.30 : 0.0;
+            gnu.set_label(label_id++, "I", intersection.x() + label_dx, intersection.y() + 0.27,
+                          "front center textcolor rgb '#F35325'");
+        }
+        gnu.plot();
+        left += panel_width + panel_gap;
+    }
+
+    gnu.unset_multiplot();
+    gnu.cmd("unset output");
+}
+
+inline void PlotEdgeIntersectionExamples() {
+    PlotEdgeIntersections("x_intersections", {
+        {{-1.15, 0.45}, {1.15, -0.45}, {-0.65, -1.0}, {0.65, 1.0}},
+        {{-1.10, -0.75}, {1.10, 0.75}, {-0.85, 0.95}, {0.85, -0.95}},
+        {{-1.15, 0.2}, {1.15, 0.2}, {0.50, -1.15}, {-0.40, 1.05}},
+        {{1.05, 1.0}, {-1.10, -0.9}, {-1.15, 0.55}, {1.15, -0.35}},
+    });
+    PlotEdgeIntersections("t_intersections", {
+        {{-1.15, 0.25}, {1.15, 0.25}, {0.0, 0.25}, {-0.75, -1.05}},
+        {{0.0, 0.0}, {0.85, -1.05}, {-1.1, -0.28}, {1.1, 0.28}},
+        {{-0.25, -1.15}, {-0.25, 1.15}, {-0.25, 0.35}, {1.0, 0.95}},
+        {{0.35, -0.25}, {-1.05, -0.95}, {0.35, 1.05}, {0.35, -1.05}},
+    });
+    PlotEdgeIntersections("v_intersections", {
+        {{0.0, -0.25}, {-1.15, 0.8}, {0.0, -0.25}, {1.15, 0.8}},
+        {{0.0, 0.0}, {-1.15, 1.0}, {0.0, 0.0}, {1.05, -1.0}},
+        {{0.0, -0.20}, {0.85, 1.1}, {0.0, -0.20}, {-1.15, 0.65}},
+        {{0.0, 0.1}, {-0.90, -1.0}, {0.0, 0.1}, {1.15, 0.85}},
+    });
+    PlotEdgeIntersections("x_overlaps", {
+        {{-0.45, 0.1125}, {1.25, -0.3125}, {0.45, -0.1125}, {-1.25, 0.3125}},
+        {{0.45, 0.3375}, {-1.25, -0.9375}, {-0.45, -0.3375}, {1.25, 0.9375}},
+        {{0.45, 0.0}, {-1.30, 0.0}, {-0.45, 0.0}, {1.30, 0.0}},
+        {{0.45, -0.45}, {-1.15, 1.15}, {-0.45, 0.45}, {1.15, -1.15}},
+    });
+    PlotEdgeIntersections("t_overlaps", {
+        {{-0.4,  0.0},  {1.25, 0.0},    {-1.25, 0.0},   {0.4, 0.0}},
+        {{-0.4,  0.0},  { 0.8, 0.0},     {-1.0, 0.0},   {1.5, 0.0}},
+        {{ 0.8,  0.0},  {-0.4,  0.0},     {-1.0, 0.0},  {1.5, 0.0}},
+    });
+    PlotEdgeIntersections("t_overlaps2", {
+        {{-1.25,  0.0},  {0.4, 0.0},   {-0.4, 0.0},   {1.2, 0.0}},
+        {{ 0.4,   0.0},  {1.5, 0.0},   {-0.4, 0.0},   {1.2, 0.0}},
+        {{ 1.2,   0.0},  {-1.2,0.0},   {-0.4, 0.0},   {1.0, 0.0}},
+    });
+    PlotEdgeIntersections("v_overlaps", {
+        {{0.0, 0.0}, {1.25, -0.4}, {0.0, 0.0}, {-1.25, 0.4}},
+        {{-1.25, 0.4}, {1.25, -0.4}, {-1.25, 0.4}, {0.0, 0.0}},
+        {{-1.25, 0.4}, {0.0, 0.0}, {-1.25, 0.4}, {1.25, -0.4}},
+    });
+}
+
+} // namespace carpio
+
+#endif
