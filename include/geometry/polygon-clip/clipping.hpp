@@ -28,6 +28,21 @@ enum class IntersectionType {
     V_OVERLAP
 };
 
+constexpr const char* ToString(IntersectionType type) noexcept {
+    switch (type) {
+        case IntersectionType::NO_INTERSECTION:  return "NO_INTERSECTION";
+        case IntersectionType::X_INTERSECTION:   return "X_INTERSECTION";
+        case IntersectionType::T_INTERSECTION_Q: return "T_INTERSECTION_Q";
+        case IntersectionType::T_INTERSECTION_P: return "T_INTERSECTION_P";
+        case IntersectionType::V_INTERSECTION:   return "V_INTERSECTION";
+        case IntersectionType::X_OVERLAP:        return "X_OVERLAP";
+        case IntersectionType::T_OVERLAP_Q:      return "T_OVERLAP_Q";
+        case IntersectionType::T_OVERLAP_P:      return "T_OVERLAP_P";
+        case IntersectionType::V_OVERLAP:        return "V_OVERLAP";
+    }
+    return "UNKNOWN";
+}
+
 struct ClippingSegmentIntersection {
     IntersectionType type = IntersectionType::NO_INTERSECTION;
     long double alpha = 0;
@@ -187,6 +202,16 @@ protected:
     // Report linked pairs in the edge-pair traversal order.
     template<class OnIntersection>
     static void computeIntersections(Rings& first, Rings& second, OnIntersection onIntersection) {
+        computeIntersections(first, second, onIntersection,
+                             [](const Edge&, const Edge&, const ClippingSegmentIntersection&) {});
+    }
+
+    // Report each edge-pair classification before updating the rings.
+    template<class OnIntersection, class OnEdgePair>
+    static void computeIntersections(Rings& first, 
+                                     Rings& second,
+                                     OnIntersection&& onIntersection, 
+                                     OnEdgePair&& onEdgePair) {
         const auto linkIntersection = [&](pNode p, pNode q) {
             link(p, q);
             onIntersection(p, q);
@@ -221,6 +246,7 @@ protected:
                         const auto hit = IntersectClippingSegments(
                             edgeP.one->p, edgeP.two->p,
                             edgeQ.one->p, edgeQ.two->p, tolerance);
+                        onEdgePair(std::as_const(edgeP), std::as_const(edgeQ), hit);
                         const auto alpha = static_cast<double>(hit.alpha);
                         const auto beta  = static_cast<double>(hit.beta);
                         switch (hit.type) {
@@ -298,7 +324,9 @@ protected:
                 vertex->label = classify(vertex); 
             }
             for (auto start : ring.vertices(INTERSECTION)) {
-                if (start->label != LEFT_ON && start->label != RIGHT_ON) continue;
+                if (start->label != LEFT_ON && start->label != RIGHT_ON) 
+                    continue;
+                
                 const bool startsLeft = start->label == LEFT_ON;
                 auto end = start->next;
                 while (end != start && end->label == ON_ON) {

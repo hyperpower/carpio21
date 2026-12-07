@@ -1,11 +1,14 @@
-import sys, os, datetime
+import datetime
+import sys
+from pathlib import Path
 
-sys.path.insert(0, os.path.abspath('extensions'))
+sys.path.insert(0, str(Path(__file__).resolve().parent / 'extensions'))
 
 extensions = ['sphinx.ext.autodoc',
               'sphinx.ext.mathjax',
               'sphinx_math_dollar',
-              'sphinx.ext.graphviz']
+              'sphinx.ext.graphviz',
+              'animated_figure']
 
 todo_include_todos = True
 # templates_path = ['_templates']
@@ -50,3 +53,8 @@ html_context = {
 }
 
 html_show_sourcelink = False
+
+html_static_path = ['_static']
+# AnimateImages 2.3.1 is bundled with its MIT license for offline reports.
+html_js_files = ['animate-images.umd.min.js', 'animated-figure.js']
+html_css_files = ['animated-figure.css']

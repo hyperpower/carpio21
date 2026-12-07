@@ -1,6 +1,8 @@
 #include <cstddef>
 #include <filesystem>
+#include <iomanip>
 #include <initializer_list>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -28,14 +30,64 @@ Rings MakeInputRings(std::initializer_list<Point> vertices) {
     return rings;
 }
 
-void PlotInputPolygons(const Rings& polygon_p, const Rings& polygon_q) {
-    Gnuplot gnu;
-    gnu.set_terminal_svg("./fig/polygon_clipping_input", 1180, 740,
+void SetInputPolygonPlot(Gnuplot& gnu, const std::string& filename) {
+    gnu.set_terminal_svg(filename, 1180, 740,
                          "Palatino", 32, "background '#FFFFFF'");
     gnu.set_xrange(-1.5, 16.5);
     gnu.set_yrange(-2.85, 8.9);
+}
+
+void PlotInputPolygons(const Rings& polygon_p, const Rings& polygon_q) {
+    Gnuplot gnu;
+    SetInputPolygonPlot(gnu, "./fig/polygon_clipping_input");
     PlotClippingPolygons(gnu, polygon_p, polygon_q, 0.55);
     gnu.cmd("unset output");
+}
+
+void ComputeIntersectionsWithPlots(Rings& polygon_p, Rings& polygon_q) {
+    using Edge = ClippingEdge_<double>;
+    const std::filesystem::path directory = "./fig/intersection_steps";
+    std::filesystem::create_directories(directory);
+
+    // Keep the same original boundaries and vertex labels throughout the sequence.
+    const auto first  = detail::ToClippingComponents(polygon_p);
+    const auto second = detail::ToClippingComponents(polygon_q);
+    std::size_t caption_tag = 1;
+    for (const auto& ring : first)  caption_tag += ring.size();
+    for (const auto& ring : second) caption_tag += ring.size();
+    const auto intersection_style = "front point pt " + std::to_string(Gnuplot::point_type("cross"))
+                                  + " ps 1.5 lw 2 lc rgb '#D62728'";
+
+    Gnuplot gnu;
+    std::size_t step = 0;
+    const auto highlight = [&](int tag, const Edge& edge, const std::string& style) {
+        const auto& from = edge.one->p;
+        const auto& to = edge.two->p;
+        gnu.cmd("set arrow " + std::to_string(tag) + " from " + ToString(from.x(), from.y(), ",")
+                + " to " + ToString(to.x(), to.y(), ",") + " front nohead " + style);
+    };
+    ExampleClipping::computeIntersections(
+        polygon_p, 
+        polygon_q, 
+        [](auto*, auto*) {},
+        [&](const Edge& edge_p, const Edge& edge_q, const ClippingSegmentIntersection& hit) {
+            std::ostringstream filename;
+            filename << "edge_pair_" << std::setw(3) << std::setfill('0') << ++step;
+            SetInputPolygonPlot(gnu, (directory / filename.str()).generic_string());
+            highlight(1, edge_p, "lw 6 lc rgb '#00A4EF'");
+            highlight(2, edge_q, "lw 6 dt (13,7) lc rgb '#81BC06'");
+            gnu.cmd("set label " + std::to_string(caption_tag) + " '" + ToString(hit.type)
+                    + "' at screen 0.045,0.94 left front noenhanced font ',24' textcolor rgb '#444444'");
+            PlotClippingPolygons(gnu, first, second, 0.55, "#767676", "#767676");
+            int intersection_tag = static_cast<int>(caption_tag) + 1;
+            for (const auto& ring : polygon_p) {
+                for (const auto* vertex : ring.vertices(IteratorType::INTERSECTION)) {
+                    gnu.set_label(intersection_tag++, "", vertex->p.x(), vertex->p.y(),
+                                  intersection_style);
+                }
+            }
+            gnu.cmd("unset output");
+        });
 }
 
 void PlotClippingNodeCardGuide() {
@@ -139,9 +191,10 @@ int main() {
     PlotInputPolygons(polygon_p, polygon_q);
     PlotClippingNodeCardGuide();
     PlotClippingNodesDiagram("./fig/clipping_nodes_input", polygon_p, polygon_q);
-    ExampleClipping::computeIntersections(polygon_p, polygon_q);
+    ComputeIntersectionsWithPlots(polygon_p, polygon_q);
     PlotClippingNodesDiagram("./fig/clipping_nodes", polygon_p, polygon_q);
 
     PlotEdgeIntersectionExamples();
+    PlotIntersectionVertexExamples();
     return 0;
 }

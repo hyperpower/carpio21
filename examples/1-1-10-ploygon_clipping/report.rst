@@ -189,8 +189,14 @@ For **collinear edges**, project each start vertex onto the other edge to find i
      shares only its start point. The second and third pairs point in the
      same direction and share the shorter edge.
 
+.. animated-figure:: fig/intersection_steps/*.svg
+   :name: fig-intersection-steps
+   :align: center
+   :alt: Edge pairs tested during the polygon clipping intersection phase
 
-
+   Edge-pair tests in the intersection phase. Each frame highlights the
+   clip and subject edges being compared. Red crosses mark intersections found
+   in earlier tests.
 
 Labelling phase
 ^^^^^^^^^^^^^^^
@@ -203,20 +209,94 @@ boundary enters or exits the interior of the other polygon.
 Classifying an intersection vertex
 """"""""""""""""""""""""""""""""""
 
-At a shared point :math:`I`, let :math:`P^-` and :math:`P^+` be its
+At a intersection point :math:`I`, let :math:`P^-` and :math:`P^+` be its
 predecessor and successor on :math:`P`. 
 Define :math:`Q^-` and :math:`Q^+` in the same way on :math:`Q`. 
 To classify the contact, 
 compare the two neighbours of :math:`Q` with the directed path :math:`P^- \to I \to P^+`.
 
+.. _fig-clipping-contact-neighbours:
+
+.. figure:: fig/intersection_vertex_neighbours.svg
+   :align: center
+   :width: 520px
+   :alt: A solid blue P path and a dashed green Q path meet at I. The positive side of P is shaded dark gray, and the other side is light gray.
+
+   Local paths at a shared vertex :math:`I`. The solid path follows
+   :math:`P^- \to I \to P^+`, and the dashed path shows :math:`Q^- \to I \to Q^+`.
+   For this right turn, dark gray marks points with positive signed area
+   relative to at least one of the two directed edges of :math:`P`.
+   The remaining region is light gray.
+   Here the two neighbours of :math:`Q` lie on opposite sides of the directed path along :math:`P`.
+
+The two boundary paths through :math:`I` are :math:`P^- \to I \to P^+`
+and :math:`Q^- \to I \to Q^+`. The relative positions of these five
+points determine which of the seven intersection types applies.
+
+- **CROSSING.** See :numref:`fig-clipping-contact-neighbours`.
+- **BOUNCING.**
+
+  .. figure:: fig/intersection_vertex_bouncing.svg
+     :align: center
+     :width: 520px
+     :alt: Both green Q neighbours lie on the dark gray side of the blue P path.
+
+     Both neighbours of :math:`Q` lie on the same side of :math:`P`.
+
+- **LEFT_ON.**
+
+  .. figure:: fig/intersection_vertex_left_on.svg
+     :align: center
+     :width: 520px
+     :alt: The outgoing edge is shared, and the preceding Q vertex lies to the right of P.
+
+     The outgoing edge is shared, and :math:`Q^-` lies to the right of :math:`P`.
+
+- **RIGHT_ON.**
+
+  .. figure:: fig/intersection_vertex_right_on.svg
+     :align: center
+     :width: 520px
+     :alt: The outgoing edge is shared, and the preceding Q vertex lies to the left of P.
+
+     The outgoing edge is shared, and :math:`Q^-` lies to the left of :math:`P`.
+
+- **ON_ON.**
+
+  .. figure:: fig/intersection_vertex_on_on.svg
+     :align: center
+     :width: 520px
+     :alt: The incoming and outgoing edges are both shared by P and Q.
+
+     Both incident edges at :math:`I` are shared by :math:`P` and :math:`Q`.
+
+- **ON_LEFT.**
+
+  .. figure:: fig/intersection_vertex_on_left.svg
+     :align: center
+     :width: 520px
+     :alt: The incoming edge is shared, and the following Q vertex lies to the right of P.
+
+     The incoming edge is shared, and :math:`Q^+` lies to the right of :math:`P`.
+
+- **ON_RIGHT.**
+
+  .. figure:: fig/intersection_vertex_on_right.svg
+     :align: center
+     :width: 520px
+     :alt: The incoming edge is shared, and the following Q vertex lies to the left of P.
+
+     The incoming edge is shared, and :math:`Q^+` lies to the left of :math:`P`.
+
 The signed area of a triangle tells us whether a point lies to the left
-or right of a directed edge. For a left turn at :math:`I`, a point is
-locally on the left if it lies to the left of both incident edges. For a
-right turn, a point is locally on the right if it lies to the right of
+or right of a directed edge. 
+For a left turn at :math:`I`, a point is
+locally on the left if it lies to the left of both incident edges. 
+For a right turn, a point is locally on the right if it lies to the right of
 both edges. For a straight path, either edge gives the same side.
 
 - **Crossing.** If :math:`Q^-` and :math:`Q^+` lie on opposite sides, the
-  walk crosses the other boundary at :math:`I`.
+  walk crosses the other boundary at :math:`I`. Shown in :numref:`fig-clipping-contact-neighbours`.
 - **Bouncing.** If they lie on the same side, the boundaries touch at
   :math:`I` and the walk stays on the same side.
 

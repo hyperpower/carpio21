@@ -296,6 +296,11 @@ class Runer:
         # copy conf file to source dir
         confpy = os.path.join(_RUNTOOL_DIR_, "sphinx_singlehtml_conf.py")
         shutil.copy(confpy, os.path.join(doc_source_dir, "conf.py"))
+        extensions_dir = os.path.join(_RUNTOOL_DIR_, "extensions")
+        shutil.copytree(extensions_dir, os.path.join(doc_source_dir, "extensions"),
+                        dirs_exist_ok=True, ignore=shutil.ignore_patterns("_static", "__pycache__"))
+        shutil.copytree(os.path.join(extensions_dir, "_static"),
+                        os.path.join(doc_source_dir, "_static"), dirs_exist_ok=True)
         # copy fig folder
         if os.path.isdir(os.path.join(this_dir, "fig")):
             # delete fig in doc
