@@ -40,10 +40,10 @@ public:
  * traversal. A null root produces an empty range.
  */
 template<class TYPE>
-class ClippingVertexIterator_ {
+class ClippingNodeIterator_ {
 public:
-    using Vertex = ClippingNode_<TYPE>;
-    using pNode = typename Vertex::pNode;
+    using Node = ClippingNode_<TYPE>;
+    using pNode = typename Node::pNode;
 
     class iterator {
     public:

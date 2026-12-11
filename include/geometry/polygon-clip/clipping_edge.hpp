@@ -68,30 +68,30 @@ class ClippingEdgeIterator_ {
 public:
     using Edge = ClippingEdge_<TYPE>;
     using pNode = typename Edge::pNode;
-    using VertexIterator = typename ClippingVertexIterator_<TYPE>::iterator;
+    using NodeIterator = typename ClippingNodeIterator_<TYPE>::iterator;
 
     class iterator {
     public:
         iterator() = default;
 
-        explicit iterator(VertexIterator first) : _current(first), _next(first) {
-            if (first != VertexIterator()) {
+        explicit iterator(NodeIterator first) : _current(first), _next(first) {
+            if (first != NodeIterator()) {
                 ++_next;
-                if (_next != VertexIterator()) {
+                if (_next != NodeIterator()) {
                     _first = *first;
                 } else {
-                    _current = VertexIterator();
+                    _current = NodeIterator();
                 }
             }
         }
 
         Edge operator*() const {
-            return Edge(*_current, _next == VertexIterator() ? _first : *_next);
+            return Edge(*_current, _next == NodeIterator() ? _first : *_next);
         }
 
         iterator& operator++() {
             _current = _next;
-            if (_next != VertexIterator()) {
+            if (_next != NodeIterator()) {
                 ++_next;
             }
             return *this;
@@ -106,8 +106,8 @@ public:
         }
 
     private:
-        VertexIterator _current;
-        VertexIterator _next;
+        NodeIterator _current;
+        NodeIterator _next;
         pNode _first = nullptr;
     };
 
@@ -116,7 +116,7 @@ public:
 
     iterator begin() const {
         if (iterType == IteratorType::ALL || iterType == IteratorType::SOURCE) {
-            return iterator(VertexIterator(root, iterType));
+            return iterator(NodeIterator(root, iterType));
         }
         return end();
     }

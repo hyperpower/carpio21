@@ -13,9 +13,9 @@
 namespace carpio {
 
 /**
- * @brief Owns a circular polygon boundary and its clipping vertices.
+ * @brief Owns a circular polygon boundary and its clipping nodes.
  *
- * Vertex handles remain valid until their vertex is removed.
+ * Node handles remain valid until their node is removed.
  */
 template<class TYPE>
 class ClippingPolygon_ {
@@ -23,10 +23,10 @@ public:
     using Base = Polygon_<TYPE, 2>;
     using Point = typename Base::Point;
     using PointChain = typename Base::PointChain;
-    using Vertex = ClippingNode_<TYPE>;
-    using pNode = typename Vertex::pNode;
+    using Node = ClippingNode_<TYPE>;
+    using pNode = typename Node::pNode;
     using Edge = ClippingEdge_<TYPE>;
-    using VertexIterator = ClippingVertexIterator_<TYPE>;
+    using NodeIterator = ClippingNodeIterator_<TYPE>;
     using EdgeIterator = ClippingEdgeIterator_<TYPE>;
     
     bool closed() const {
@@ -34,11 +34,11 @@ public:
     }
 
     bool empty() const {
-        return _vertices.empty();
+        return _nodes.empty();
     }
 
     unsigned int size() const {
-        return static_cast<unsigned int>(_vertices.size());
+        return static_cast<unsigned int>(_nodes.size());
     }
 
     ClippingPolygon_() = default;
@@ -75,27 +75,27 @@ public:
     /** @brief Returns the current boundary as a plain polygon. */
     Base polygon() const {
         Base result;
-        for (auto vertex : vertices()) {
-            result.push_back(vertex->p);
+        for (auto pnode : vertices()) {
+            result.push_back(pnode->p);
         }
         return result;
     }
 
     pNode newVertex(const Point& point, bool source = false) {
-        auto vertex = &_vertices.emplace_back(point);
-        vertex->source = source;
+        auto pnode = &_nodes.emplace_back(point);
+        pnode->source = source;
         if (_root) {
-            InsertVertex(vertex, _root->prev);
+            InsertVertex(pnode, _root->prev);
         } else {
-            vertex->prev = vertex->next = vertex;
-            _root = vertex;
+            pnode->prev = pnode->next = pnode;
+            _root = pnode;
         }
-        return vertex;
+        return pnode;
     }
 
-    /** @brief Inserts an owned vertex along an edge of this polygon. */
+    /** @brief Inserts an owned node along an edge of this polygon. */
     pNode insertVertex(const Point& point, const Edge& edge, double alpha) {
-        if (!edge.one || findVertex(edge.one) == _vertices.end()) {
+        if (!edge.one || findVertex(edge.one) == _nodes.end()) {
             throw std::invalid_argument("Edge start must belong to this polygon");
         }
         auto successor = edge.one->next;
@@ -104,35 +104,35 @@ public:
                 successor = successor->next;
             }
         }
-        auto vertex = &_vertices.emplace_back(point, alpha);
-        InsertVertex(vertex, successor->prev);
-        return vertex;
+        auto pnode = &_nodes.emplace_back(point, alpha);
+        InsertVertex(pnode, successor->prev);
+        return pnode;
     }
 
-    void removeVertex(pNode vertex) {
-        auto owned = findVertex(vertex);
-        if (owned == _vertices.end()) {
+    void removeVertex(pNode pnode) {
+        auto owned = findVertex(pnode);
+        if (owned == _nodes.end()) {
             return;
         }
         unlink(*owned);
-        if (_root == vertex) {
-            _root = vertex->next == vertex ? nullptr : vertex->next;
+        if (_root == pnode) {
+            _root = pnode->next == pnode ? nullptr : pnode->next;
         }
-        vertex->prev->next = vertex->next;
-        vertex->next->prev = vertex->prev;
-        _vertices.erase(owned);
+        pnode->prev->next = pnode->next;
+        pnode->next->prev = pnode->prev;
+        _nodes.erase(owned);
     }
 
     void clear() {
-        for (auto& vertex : _vertices) {
-            unlink(vertex);
+        for (auto& node : _nodes) {
+            unlink(node);
         }
-        _vertices.clear();
+        _nodes.clear();
         _root = nullptr;
     }
 
-    VertexIterator vertices(IteratorType type = IteratorType::ALL, pNode first = nullptr) const {
-        VertexIterator range;
+    NodeIterator vertices(IteratorType type = IteratorType::ALL, pNode first = nullptr) const {
+        NodeIterator range;
         range.root = first ? first : _root;
         range.iterType = type;
         return range;
@@ -165,20 +165,27 @@ public:
     }
 
     bool allOnOn() const {
-        for (auto vertex : vertices()) {
-            if (vertex->label != IntersectionLabel::ON_ON) {
+        for (auto pnode : vertices()) {
+            if (pnode->label != IntersectionLabel::ON_ON) {
                 return false;
             }
         }
         return true;
     }
-
+    /**
+     * @brief Checks whether the ring is free of crossings for the requested operation.
+     *
+     * Ordinary and delayed crossings make this check return false. For a union
+     * (@p union_case is true), ordinary and delayed bounces also return false.
+     */
     bool noCrossingVertex(bool union_case = false) const {
-        for (auto vertex : vertices(IteratorType::INTERSECTION)) {
-            const auto label = vertex->label;
-            if (label == IntersectionLabel::CROSSING || label == IntersectionLabel::DELAYED_CROSSING
-                || (union_case && (label == IntersectionLabel::BOUNCING
-                                   || label == IntersectionLabel::DELAYED_BOUNCING))) {
+        for (auto pnode : vertices(IteratorType::INTERSECTION)) {
+            const auto label = pnode->label;
+            if (   label == IntersectionLabel::CROSSING 
+                || label == IntersectionLabel::DELAYED_CROSSING
+                || (union_case && 
+                     (   label == IntersectionLabel::BOUNCING
+                      || label == IntersectionLabel::DELAYED_BOUNCING))) {
                 return false;
             }
         }
@@ -187,22 +194,22 @@ public:
 
     /** @brief Finds a non-intersection point or a midpoint off the shared edges. */
     std::optional<Point> getNonIntersectionPoint() const {
-        if (auto vertex = nonIntersectionVertex()) {
-            return vertex->p;
+        if (auto pnode = nonIntersectionVertex()) {
+            return pnode->p;
         }
-        if (auto vertex = midpointEdgeStart()) {
-            return midpoint(vertex);
+        if (auto pnode = midpointEdgeStart()) {
+            return midpoint(pnode);
         }
         return std::nullopt;
     }
 
-    /** @brief Finds a non-intersection vertex or inserts a temporary midpoint. */
+    /** @brief Finds a non-intersection node or inserts a temporary midpoint. */
     pNode getNonIntersectionVertex() {
-        if (auto vertex = nonIntersectionVertex()) {
-            return vertex;
+        if (auto pnode = nonIntersectionVertex()) {
+            return pnode;
         }
-        if (auto vertex = midpointEdgeStart()) {
-            return insertVertex(midpoint(vertex), Edge(vertex, vertex->next), -1.0);
+        if (auto pnode = midpointEdgeStart()) {
+            return insertVertex(midpoint(pnode), Edge(pnode, pnode->next), -1.0);
         }
         return nullptr;
     }
@@ -210,30 +217,30 @@ public:
 private:
     using WidePoint = Point_<long double, 2>;
 
-    std::list<Vertex> _vertices;
+    std::list<Node> _nodes;
     pNode _root = nullptr;
 
     void swap(ClippingPolygon_& other) noexcept {
-        _vertices.swap(other._vertices);
+        _nodes.swap(other._nodes);
         std::swap(_root, other._root);
     }
 
-    static void unlink(Vertex& vertex) {
-        if (vertex.neighbour && vertex.neighbour->neighbour == &vertex) {
-            vertex.neighbour->neighbour = nullptr;
+    static void unlink(Node& node) {
+        if (node.neighbour && node.neighbour->neighbour == &node) {
+            node.neighbour->neighbour = nullptr;
         }
-        vertex.neighbour = nullptr;
+        node.neighbour = nullptr;
     }
 
-    typename std::list<Vertex>::iterator findVertex(pNode target) {
-        return std::find_if(_vertices.begin(), _vertices.end(),
-                            [target](const Vertex& item) { return &item == target; });
+    typename std::list<Node>::iterator findVertex(pNode target) {
+        return std::find_if(_nodes.begin(), _nodes.end(),
+                            [target](const Node& item) { return &item == target; });
     }
 
     pNode nonIntersectionVertex() const {
-        for (auto vertex : vertices()) {
-            if (!vertex->intersection) {
-                return vertex;
+        for (auto pnode : vertices()) {
+            if (!pnode->intersection) {
+                return pnode;
             }
         }
         return nullptr;
@@ -250,9 +257,9 @@ private:
         return nullptr;
     }
 
-    static Point midpoint(pNode vertex) {
-        const auto& one = vertex->p;
-        const auto& two = vertex->next->p;
+    static Point midpoint(pNode pnode) {
+        const auto& one = pnode->p;
+        const auto& two = pnode->next->p;
         return Point(static_cast<TYPE>((static_cast<long double>(one.x()) + two.x()) / 2),
                      static_cast<TYPE>((static_cast<long double>(one.y()) + two.y()) / 2));
     }

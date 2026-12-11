@@ -46,90 +46,178 @@ inline void AddIntersectionCross(Gnuplot& gnu, const Point_<double, 2>& intersec
     }
 }
 
-inline void PlotIntersectionVertexNeighbours(const std::string& filename, const EdgePair& neighbours) {
+inline const std::string intersection_p_color = "#00A4EF";
+inline const std::string intersection_q_color = "#81BC06";
+
+template<std::size_t N>
+inline void AddIntersectionPaths(Gnuplot& gnu, const std::array<Point_<double, 2>, N>& p,
+                                 const std::array<Point_<double, 2>, N>& q,
+                                 const Point_<double, 2>& lower, const Point_<double, 2>& upper) {
     using Point = Point_<double, 2>;
-    const Point intersection{0.0, 0.0};
-    const auto& [p_before, p_after, q_before, q_after] = neighbours;
-    const std::string p_color = "#00A4EF";
-    const std::string q_color = "#81BC06";
-    constexpr double endpoint_size = 0.4;
-    constexpr double x_min = -3.25;
-    constexpr double x_max = 3.65;
-    constexpr double y_min = -2.14;
-    constexpr double y_max = 2.0;
-
-    Gnuplot gnu;
-    gnu.set_terminal_svg("./fig/" + filename, 1040, 540,
-                         "Palatino", 42, "background '#FFFFFF'");
-    gnu.set_equal_aspect_ratio();
-    gnu.set_xrange(x_min, x_max);
-    gnu.set_yrange(y_min, y_max);
-    gnu.cmd("set margins 0,0,0,0");
-    gnu.cmd("unset border");
-    gnu.cmd("unset tics");
-    gnu.cmd("unset key");
-
     constexpr double inset = 0.08;
-    constexpr double left = x_min + inset;
-    constexpr double right = x_max - inset;
-    constexpr double bottom = y_min + inset;
-    constexpr double top = y_max - inset;
+    const double left = lower.x() + inset;
+    const double right = upper.x() - inset;
+    const double bottom = lower.y() + inset;
+    const double top = upper.y() - inset;
     const auto y_on_line = [](const Point& from, const Point& to, double x) {
         return from.y() + (x - from.x()) * (to.y() - from.y()) / (to.x() - from.x());
     };
 
-    // At this right turn, the positive side lies above at least one directed edge.
-    const std::array positive_region{
-        Point{left, y_on_line(p_before, intersection, left)},
-        intersection,
-        Point{right, y_on_line(intersection, p_after, right)},
-        Point{right, top},
-        Point{left, top},
-    };
+    // The examples traverse P from left to right, so its positive side is above the path.
+    std::array<Point, N + 2> positive_region;
+    positive_region.front() = Point{left, y_on_line(p[0], p[1], left)};
+    std::copy(p.begin() + 1, p.end() - 1, positive_region.begin() + 1);
+    positive_region[N - 1] = Point{right, y_on_line(p[N - 2], p.back(), right)};
+    positive_region[N] = Point{right, top};
+    positive_region[N + 1] = Point{left, top};
     gnu.set_object_rectangle(1, left, bottom, right, top, "back fc rgb '#E8E8E8' fs solid 1.0 noborder");
     gnu.set_object2d(2, positive_region, "back fc rgb '#C7C7C7' fs solid 1.0 noborder");
 
-    auto p_path = ToGnuplotActor(PointChain_<double, 2>(p_before, intersection, p_after, /*close=*/false));
-    p_path.style("with lines lw 3.5 lc rgb '" + p_color + "'");
+    auto p_path = ToGnuplotActor(PointChain_<double, 2>(p, /*close=*/false));
+    p_path.style("with lines lw 3.5 lc rgb '" + intersection_p_color + "'");
     gnu.add(p_path);
-    auto q_path = ToGnuplotActor(PointChain_<double, 2>(q_before, intersection, q_after, /*close=*/false));
-    q_path.style("with lines lw 4.5 dt (10,7) lc rgb '" + q_color + "'");
+    auto q_path = ToGnuplotActor(PointChain_<double, 2>(q, /*close=*/false));
+    q_path.style("with lines lw 4.5 dt (10,7) lc rgb '" + intersection_q_color + "'");
     gnu.add(q_path);
 
-    const auto add_direction_arrow = [&](const Point& from, const Point& to) {
-        const auto direction = to - from;
-        gnu.add(MakeArrow(from + direction * 0.42, from + direction * 0.60, "lw 3.5", p_color, 0.018));
-    };
-    add_direction_arrow(p_before, intersection);
-    add_direction_arrow(intersection, p_after);
+    for (std::size_t i = 1; i < p.size(); ++i) {
+        const auto& from = p[i - 1];
+        const auto direction = p[i] - from;
+        gnu.add(MakeArrow(from + direction * 0.42, from + direction * 0.60,
+                          "lw 3.5", intersection_p_color, 0.018));
+    }
+}
+
+inline void DrawIntersectionVertexNeighbours(Gnuplot& gnu, const EdgePair& neighbours,
+                                             const Point_<double, 2>& lower,
+                                             const Point_<double, 2>& upper) {
+    const Point_<double, 2> intersection{0.0, 0.0};
+    const auto& [p_before, p_after, q_before, q_after] = neighbours;
+    constexpr double endpoint_size = 0.4;
+    AddIntersectionPaths(gnu, std::array{p_before, intersection, p_after},
+                         std::array{q_before, intersection, q_after}, lower, upper);
 
     const bool q_before_shared = q_before == p_before || q_before == p_after;
     const bool q_after_shared = q_after == p_before || q_after == p_after;
     constexpr double shared_square_size = 0.23;
-    AddPoint(gnu, p_before, "filled_circle", p_color, endpoint_size);
-    AddPoint(gnu, p_after,  "filled_circle", p_color, endpoint_size);
-    AddPoint(gnu, q_before, "filled_square", q_color, q_before_shared ? shared_square_size : endpoint_size);
-    AddPoint(gnu, q_after,  "filled_square", q_color, q_after_shared ? shared_square_size : endpoint_size);
+    AddPoint(gnu, p_before, "filled_circle", intersection_p_color, endpoint_size);
+    AddPoint(gnu, p_after,  "filled_circle", intersection_p_color, endpoint_size);
+    AddPoint(gnu, q_before, "filled_square", intersection_q_color,
+             q_before_shared ? shared_square_size : endpoint_size);
+    AddPoint(gnu, q_after,  "filled_square", intersection_q_color,
+             q_after_shared ? shared_square_size : endpoint_size);
     AddIntersectionCross(gnu, intersection, 0.10);
 
-    const std::string p_label_style = "front textcolor rgb '" + p_color + "'";
-    const std::string q_label_style = "front textcolor rgb '" + q_color + "'";
-    gnu.set_label(1, "{/Palatino:Italic P}_{-}", p_before.x() - 0.23, p_before.y(), p_label_style + " right");
-    gnu.set_label(2, "{/Palatino:Italic P}_{+}", p_after.x()  + 0.23, p_after.y(),  p_label_style + " left");
-    const auto label_q_neighbour = [&](int tag, const std::string& label, const Point& point, bool shared) {
+    const std::string p_label_style = "front textcolor rgb '" + intersection_p_color + "'";
+    const std::string q_label_style = "front textcolor rgb '" + intersection_q_color + "'";
+    gnu.set_label(1, "P_{-}", p_before.x() - 0.23, p_before.y(), p_label_style + " right");
+    gnu.set_label(2, "P_{+}", p_after.x()  + 0.23, p_after.y(),  p_label_style + " left");
+    const auto label_q_neighbour = [&](int tag, const std::string& label,
+                                      const Point_<double, 2>& point, bool shared) {
         const bool left_of_vertex = point.x() < intersection.x();
         const double dx = left_of_vertex ? -0.23 : 0.23;
         const double dy = shared ? 0.32 : 0.0;
         gnu.set_label(tag, label, point.x() + dx, point.y() + dy,
                       q_label_style + (left_of_vertex ? " right" : " left"));
     };
-    label_q_neighbour(3, "{/Palatino:Italic Q}_{-}", q_before, q_before_shared);
-    label_q_neighbour(4, "{/Palatino:Italic Q}_{+}", q_after, q_after_shared);
-    gnu.set_label(5, "{/Palatino:Italic I}", intersection.x(), intersection.y() - 0.43,
+    label_q_neighbour(3, "Q_{-}", q_before, q_before_shared);
+    label_q_neighbour(4, "Q_{+}", q_after, q_after_shared);
+    gnu.set_label(5, "I", intersection.x(), intersection.y() - 0.43,
                   "front center textcolor rgb '#F35325'");
 
     gnu.plot();
+}
+
+template<class Case, class Draw>
+inline void PlotIntersectionPanels(const std::string& filename, std::initializer_list<Case> cases,
+                                   const Point_<double, 2>& lower, const Point_<double, 2>& upper,
+                                   Draw draw) {
+    constexpr double panel_height = 540;
+    constexpr double panel_gap = 12;
+    const auto panel_count = static_cast<double>(cases.size());
+    const bool multiple_panels = cases.size() > 1;
+    const double panel_width = multiple_panels
+        ? panel_height * (upper.x() - lower.x()) / (upper.y() - lower.y())
+        : 1040;
+    const double outer_margin = multiple_panels ? panel_gap : 0.0;
+    const double width = panel_count * panel_width + (panel_count - 1) * panel_gap + 2 * outer_margin;
+
+    Gnuplot gnu;
+    gnu.set_terminal_svg("./fig/" + filename, width, panel_height,
+                         "Palatino", 42, "background '#FFFFFF'");
+    gnu.set_equal_aspect_ratio();
+    gnu.set_xrange(lower.x(), upper.x());
+    gnu.set_yrange(lower.y(), upper.y());
+    gnu.cmd("set margins 0,0,0,0");
+    gnu.cmd("unset border");
+    gnu.cmd("unset tics");
+    gnu.cmd("unset key");
+    if (multiple_panels) {
+        gnu.set_multiplot();
+    }
+
+    double panel_left = outer_margin;
+    for (const auto& neighbours : cases) {
+        if (multiple_panels) {
+            gnu.cmd("set lmargin at screen " + std::to_string(panel_left / width));
+            gnu.cmd("set rmargin at screen " + std::to_string((panel_left + panel_width) / width));
+        }
+        draw(gnu, neighbours, lower, upper);
+        panel_left += panel_width + panel_gap;
+    }
+
+    if (multiple_panels) {
+        gnu.unset_multiplot();
+    }
     gnu.cmd("unset output");
+}
+
+inline void PlotIntersectionVertexNeighbours(const std::string& filename,
+                                             std::initializer_list<EdgePair> cases) {
+    PlotIntersectionPanels(filename, cases, {-3.25, -2.14}, {3.65, 2.0}, DrawIntersectionVertexNeighbours);
+}
+
+inline void PlotSharedIntersectionChains() {
+    using Point = Point_<double, 2>;
+    const std::array p{
+        Point{-3.0, -1.08}, Point{-1.6, -0.30}, Point{0.0, 0.04}, Point{1.55, 0.30}, Point{3.0, 0.10},
+    };
+    constexpr std::array p_indices{"i-1", "i", "i+1", "i+2", "i+3"};
+    constexpr std::array q_indices{"j-1", "j", "j+1", "j+2", "j+3"};
+    const auto draw_chain = [&](Gnuplot& gnu, bool crossing, const Point& lower, const Point& upper) {
+        const std::array q{Point{-2.7, -1.72}, p[1], p[2], p[3], Point{2.74, crossing ? 1.47 : -1.27}};
+        AddIntersectionPaths(gnu, p, q, lower, upper);
+
+        constexpr double endpoint_size = 0.4;
+        constexpr double shared_square_size = 0.23;
+        const std::string p_label_style = "front textcolor rgb '" + intersection_p_color + "'";
+        const std::string q_label_style = "front textcolor rgb '" + intersection_q_color + "'";
+        int label_tag = 1;
+        for (std::size_t i = 0; i < p.size(); ++i) {
+            const bool first = i == 0;
+            const bool last = i == p.size() - 1;
+            const bool shared = !first && !last;
+            const double dx = first ? -0.20 : last ? 0.20 : 0.0;
+            const std::string alignment = first ? " right" : last ? " left" : " center";
+            AddPoint(gnu, p[i], "filled_circle", intersection_p_color, endpoint_size);
+            AddPoint(gnu, q[i], "filled_square", intersection_q_color,
+                     shared ? shared_square_size : endpoint_size);
+            if (shared) AddIntersectionCross(gnu, p[i], 0.10);
+            gnu.set_label(label_tag++, std::string("{/Palatino:Italic P}_{") + p_indices[i] + "}",
+                          p[i].x() + dx, p[i].y() - (shared ? 0.29 : 0.0), p_label_style + alignment);
+            gnu.set_label(label_tag++, std::string("{/Palatino:Italic Q}_{") + q_indices[i] + "}",
+                          q[i].x() + dx, q[i].y() + (shared ? 0.29 : 0.0), q_label_style + alignment);
+        }
+        const std::array labels{"LEFT_ON", "ON_ON", crossing ? "ON_RIGHT" : "ON_LEFT"};
+        for (std::size_t i = 0; i < labels.size(); ++i) {
+            const auto& vertex = p[i + 1];
+            gnu.set_label(label_tag++, labels[i], vertex.x(), vertex.y() + 0.69,
+                          "front center noenhanced font ',28' textcolor rgb '#444444'");
+        }
+        gnu.plot();
+    };
+    PlotIntersectionPanels("intersection_shared_chain", {true, false},
+                           {-3.85, -2.30}, {3.90, 2.10}, draw_chain);
 }
 
 inline void PlotIntersectionVertexExamples() {
@@ -139,13 +227,17 @@ inline void PlotIntersectionVertexExamples() {
     const Point q_left{-0.8, 1.5};
     const Point q_right{2.05, -1.45};
 
-    PlotIntersectionVertexNeighbours("intersection_vertex_neighbours", {p_before, p_after, q_left, q_right});
-    PlotIntersectionVertexNeighbours("intersection_vertex_bouncing", {p_before, p_after, q_left, {2.05, 1.5}});
-    PlotIntersectionVertexNeighbours("intersection_vertex_left_on", {p_before, p_after, q_right, p_after});
-    PlotIntersectionVertexNeighbours("intersection_vertex_right_on", {p_before, p_after, q_left, p_after});
-    PlotIntersectionVertexNeighbours("intersection_vertex_on_on", {p_before, p_after, p_before, p_after});
-    PlotIntersectionVertexNeighbours("intersection_vertex_on_left", {p_before, p_after, p_before, q_right});
-    PlotIntersectionVertexNeighbours("intersection_vertex_on_right", {p_before, p_after, p_before, q_left});
+    PlotIntersectionVertexNeighbours("intersection_vertex_neighbours", {{p_before, p_after, q_left, q_right}});
+    PlotIntersectionVertexNeighbours("intersection_vertex_bouncing", {
+        {p_before, p_after, q_left, {2.05, 1.5}},
+        {p_before, p_after, {-0.95, -1.6}, q_right},
+    });
+    PlotIntersectionVertexNeighbours("intersection_vertex_left_on", {{p_before, p_after, q_right, p_after}});
+    PlotIntersectionVertexNeighbours("intersection_vertex_right_on", {{p_before, p_after, q_left, p_after}});
+    PlotIntersectionVertexNeighbours("intersection_vertex_on_on", {{p_before, p_after, p_before, p_after}});
+    PlotIntersectionVertexNeighbours("intersection_vertex_on_left", {{p_before, p_after, p_before, q_right}});
+    PlotIntersectionVertexNeighbours("intersection_vertex_on_right", {{p_before, p_after, p_before, q_left}});
+    PlotSharedIntersectionChains();
 }
 
 inline void PlotEdgeIntersections(const std::string& filename,

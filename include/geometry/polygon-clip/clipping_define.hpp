@@ -31,6 +31,12 @@ enum EntryExitLabel {
     NEITHER  ///< No entry or exit is marked.
 };
 
+inline EntryExitLabel Opposite(EntryExitLabel status) {
+    if (status == ENTRY) return EXIT;
+    if (status == EXIT) return ENTRY;
+    return NEITHER;
+}
+
 /**
  * @brief Selects which vertices or edges a clipping iterator visits.
  */

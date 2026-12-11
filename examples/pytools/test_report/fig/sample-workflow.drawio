@@ -1,0 +1,25 @@
+<mxfile host="Electron" agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) draw.io/28.0.6 Chrome/138.0.7204.100 Electron/37.2.3 Safari/537.36" version="28.0.6">
+  <diagram id="sample-workflow" name="Sample workflow">
+    <mxGraphModel dx="1200" dy="707" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0" adaptiveColors="auto">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="positions" value="Sample positions" style="rounded=1;arcSize=16;whiteSpace=wrap;html=1;fontSize=14;fillColor=#F5F9FF;strokeColor=#607895;fontColor=#172B44;strokeWidth=1.5;" parent="1" vertex="1">
+          <mxGeometry x="40" y="40" width="140" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="evaluate" value="Evaluate f(x)" style="rounded=1;arcSize=16;whiteSpace=wrap;html=1;fontSize=14;fillColor=#F5F9FF;strokeColor=#607895;fontColor=#172B44;strokeWidth=1.5;" parent="1" vertex="1">
+          <mxGeometry x="220" y="230" width="140" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="report" value="Table and chart" style="rounded=1;arcSize=16;whiteSpace=wrap;html=1;fontSize=14;fillColor=#F5F9FF;strokeColor=#607895;fontColor=#172B44;strokeWidth=1.5;fillStyle=solid;" parent="1" vertex="1">
+          <mxGeometry x="400" y="40" width="140" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="positions-evaluate" style="html=1;endArrow=block;endFill=1;endSize=7;strokeColor=#607895;strokeWidth=1.5;defaultLabelBackgroundColor=page;" parent="1" source="positions" target="evaluate" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="evaluate-report" style="html=1;endArrow=block;endFill=1;endSize=7;strokeColor=#607895;strokeWidth=1.5;defaultLabelBackgroundColor=page;" parent="1" source="evaluate" target="report" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -282,14 +282,14 @@ class Runer:
         if os.path.isdir(doc_dir):
             shutil.rmtree(doc_dir)
 
-    def build_doc(self):
+    def build_doc(self, *, builder="html", output_dir=None, warnings_as_errors=False):
         # 
         doc_dir        = os.path.abspath(os.path.join(self._path.this, "doc"))
         doc_source_dir = os.path.abspath(os.path.join(self._path.this, "doc/source"))
-        doc_build_dir  = os.path.abspath(os.path.join(self._path.this, "doc/build"))
+        doc_build_dir  = os.path.abspath(output_dir or os.path.join(doc_dir, "build"))
         self.mkdir(doc_dir)
         self.mkdir(doc_source_dir)
-        self.mkdir(doc_build_dir)
+        os.makedirs(doc_build_dir, exist_ok=True)
         # doc_source prepare
         this_dir  = os.path.abspath(self._path.this)
         # copy file
@@ -320,9 +320,11 @@ class Runer:
         revise_report_rst(this_dir, self._info, doc_source_dir)
 
         # command
-        build_format  = 'html'  # singlehtml
-        args = ["-b", str(build_format), str(doc_source_dir), str(doc_build_dir)]
-        sphinx_main(args)
+        args = ["-b", builder]
+        if warnings_as_errors:
+            args.append("-W")
+        args.extend([doc_source_dir, doc_build_dir])
+        return sphinx_main(args)
 
     def open_html(self):
         report = pathlib.Path(self._path.this, "doc", "build", "report.html").resolve()

@@ -8,7 +8,9 @@ extensions = ['sphinx.ext.autodoc',
               'sphinx.ext.mathjax',
               'sphinx_math_dollar',
               'sphinx.ext.graphviz',
-              'animated_figure']
+              'animated_figure',
+              'drawio_figure',
+              'plotly_figure']
 
 todo_include_todos = True
 # templates_path = ['_templates']
@@ -30,6 +32,8 @@ math_eqref_format   = "Eq.{number}"
 version = ''
 release = ''
 
+pygments_style = "xcode"
+
 # -- Options for HTML output ---------------------------------------------------
 html_sidebars = {
     '**': [
@@ -46,7 +50,8 @@ html_theme_options = {
     "font_family": 'Palatino, "Times New Roman", Times, serif;',
     'page_width': '900px',  # text with 650 figure width 634
     'sidebar_width': '250px',
-    "font_size" : '16px'
+    "font_size" : '16px',
+    "pre_bg" : "#f6f8fa",
 }
 html_context = {
     'current_time': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
@@ -57,4 +62,4 @@ html_show_sourcelink = False
 html_static_path = ['_static']
 # AnimateImages 2.3.1 is bundled with its MIT license for offline reports.
 html_js_files = ['animate-images.umd.min.js', 'animated-figure.js']
-html_css_files = ['animated-figure.css']
+html_css_files = ['animated-figure.css', 'report-color-scheme.css']

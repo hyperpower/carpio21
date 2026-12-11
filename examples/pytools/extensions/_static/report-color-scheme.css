@@ -1,0 +1,8 @@
+/* Embedded SVGs inherit the page color scheme. Alabaster is light by default. */
+:where(:root) {
+    color-scheme: light;
+}
+
+:where(:root[data-theme="dark"]) {
+    color-scheme: dark;
+}

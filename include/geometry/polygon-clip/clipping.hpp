@@ -2,6 +2,7 @@
 #define _CLIPPING_HPP_
 
 #include "geometry/boolean/boolean_base.hpp"
+#include "clipping_define.hpp"
 #include "clipping_polygon.hpp"
 
 #include <cmath>
@@ -107,12 +108,12 @@ template<class TYPE>
 class Clipping_ {
     static_assert(std::is_floating_point_v<TYPE>, "Clipping requires floating-point coordinates");
 public:
-    using Polygon = ClippingPolygon_<TYPE>;
+    using Polygon    = ClippingPolygon_<TYPE>;
     using PointChain = typename Polygon::PointChain;
     using Components = std::vector<PointChain>;
 protected:
     using Point = typename Polygon::Point;
-    using Edge = typename Polygon::Edge;
+    using Edge  = typename Polygon::Edge;
     using pNode = typename Polygon::pNode;
     using Rings = std::vector<Polygon>;
     using WidePoint = Point_<long double, 2>;
@@ -140,7 +141,7 @@ public:
         computeIntersections(first, second);
         labelIntersections(first);
         selectUncrossed(first, second, unite, result);
-        auto firstCandidates = markEntries(first, second, unite);
+        auto firstCandidates  = markEntries(first, second, unite);
         auto secondCandidates = markEntries(second, first, unite);
         resolveCandidates(firstCandidates, secondCandidates, unite);
         selectUnswitched(first, second, unite, result);
@@ -336,8 +337,11 @@ protected:
                 if (end->label != ON_LEFT && end->label != ON_RIGHT) {
                     throw std::logic_error("Invalid overlap chain in clipping boundary");
                 }
-                start->label = end->label = startsLeft != (end->label == ON_LEFT)
-                    ? DELAYED_CROSSING : DELAYED_BOUNCING;
+                const bool endsLeft    = (end->label == ON_LEFT);
+                const bool changesSide = (startsLeft != endsLeft);
+                const auto chainLabel  = changesSide ? DELAYED_CROSSING : DELAYED_BOUNCING;
+                start->label = chainLabel;
+                end->label   = chainLabel;
             }
             for (auto vertex : ring.vertices(INTERSECTION)) {
                 vertex->neighbour->label = vertex->label;
@@ -345,7 +349,9 @@ protected:
         }
     }
 
-    static bool inside(const Point& point, const Rings& rings, const Polygon* skip = nullptr) {
+    static bool inside(const Point& point, 
+                       const Rings& rings, 
+                       const Polygon* skip = nullptr) {
         bool result = false;
         for (const auto& ring : rings) {
             if (&ring != skip && ring.pointInPoly(point)) result = !result;
@@ -375,13 +381,15 @@ protected:
         if (points.size() >= 3) result.emplace_back(points, true);
     }
 
-    static void selectUncrossed(const Rings& first, const Rings& second, bool unite,
+    static void selectUncrossed(const Rings& first, 
+                                const Rings& second, 
+                                bool unite,
                                 Components& result) {
         for (const auto& ring : first) {
-            if (!ring.noCrossingVertex(unite)) continue;
-            if (ring.allOnOn()) {
+            if (!ring.noCrossingVertex(unite)) continue; // Skip rings with ordinary or delayed crossings (and bounces for union).
+            if (ring.allOnOn()) { 
                 for (const auto& other : second) {
-                    if (!other.allOnOn()) continue;
+                    if (!other.allOnOn()) continue; 
                     bool matches = false;
                     for (auto vertex : other.vertices()) {
                         if (vertex == ring.root()->neighbour) {
@@ -411,7 +419,9 @@ protected:
         }
     }
 
-    static void selectUnswitched(const Rings& rings, const Rings& other, bool unite,
+    static void selectUnswitched(const Rings& rings, 
+                                 const Rings& other,
+                                 bool unite,
                                  Components& result) {
         for (const auto& ring : rings) {
             const auto crossing = ring.vertices(CROSSING_INTERSECTION);
@@ -421,12 +431,6 @@ protected:
                 appendRing(ring.polygon(), result);
             }
         }
-    }
-
-    static EntryExitLabel opposite(EntryExitLabel status) {
-        if (status == ENTRY) return EXIT;
-        if (status == EXIT) return ENTRY;
-        return NEITHER;
     }
 
     static Candidates markEntries(Rings& rings, const Rings& other, bool unite) {
@@ -442,7 +446,7 @@ protected:
                 switch (vertex->label) {
                     case CROSSING:
                         vertex->enex = status;
-                        status = opposite(status);
+                        status = Opposite(status);
                         break;
                     case BOUNCING:
                         if ((status == EXIT) != unite) candidates.split.emplace(vertex, &ring);
@@ -456,7 +460,7 @@ protected:
                             if (bouncing) candidates.crossing.insert(vertex);
                             else vertex->label = CROSSING;
                         }
-                        if (bouncing || !firstInChain) status = opposite(status);
+                        if (bouncing || !firstInChain) status = Opposite(status);
                         firstInChain = !firstInChain;
                         break;
                     }
@@ -468,7 +472,9 @@ protected:
         return candidates;
     }
 
-    static void resolveCandidates(const Candidates& first, const Candidates& second, bool unite) {
+    static void resolveCandidates(const Candidates& first, 
+                                  const Candidates& second,
+                                  bool unite) {
         for (const auto& [p, ringP] : first.split) {
             const auto q = p->neighbour;
             const auto partner = second.split.find(q);
@@ -485,7 +491,7 @@ protected:
                 link(newP, newQ);
             }
             p->enex = q->enex = unite ? ENTRY : EXIT;
-            newP->enex = newQ->enex = opposite(p->enex);
+            newP->enex = newQ->enex = Opposite(p->enex);
             p->label = q->label = newP->label = newQ->label = CROSSING;
         }
         for (auto p : first.crossing) {
@@ -510,7 +516,7 @@ protected:
                 auto remaining = 2 * limit;
                 do {
                     visited.insert(current);
-                    const auto target = opposite(current->enex);
+                    const auto target = Opposite(current->enex);
                     if (target == NEITHER) throw std::logic_error("Missing clipping entry/exit label");
                     const bool forward = (target == EXIT) != unite;
                     do {

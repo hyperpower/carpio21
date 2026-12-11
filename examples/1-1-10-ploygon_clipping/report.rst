@@ -1,8 +1,5 @@
-Polygon Clipping
-================
-
 Problem Description
--------------------
+===================
 
 Given two planar polygons :math:`\mathcal{P}` and :math:`\mathcal{Q}`, we want
 to find the boundary of their intersection :math:`\mathcal{P} \cap \mathcal{Q}`.
@@ -44,7 +41,7 @@ intersection is empty when the inputs only touch.
 The problem follows Section 2 of [FHP2019]_.
 
 Algorithm Description
----------------------
+=====================
 
 Following [FHP2019]_, the algorithm has 5 main phases:
 
@@ -56,7 +53,7 @@ Following [FHP2019]_, the algorithm has 5 main phases:
 
 
 Build clipping data structure
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+-----------------------------
 
 Before testing edges, a circular doubly linked list is built for each
 input boundary. Each clipping node stores its vertex coordinates (``p``),
@@ -98,7 +95,7 @@ and entry or exit mark are ``NONE`` and ``NEITHER``.
 
 
 Intersection phase
-^^^^^^^^^^^^^^^^^^
+------------------
 
 We want to find the points and segments shared by the two boundaries.
 We compare each original edge of the clip polygon with each original edge of
@@ -199,7 +196,7 @@ For **collinear edges**, project each start vertex onto the other edge to find i
    in earlier tests.
 
 Labelling phase
-^^^^^^^^^^^^^^^
+---------------
 
 After the intersection phase, every shared point has a vertex on each
 boundary, and the two vertices are linked. The labelling phase first
@@ -207,13 +204,13 @@ determines how the boundaries meet. It then marks where a walk along each
 boundary enters or exits the interior of the other polygon. 
 
 Classifying an intersection vertex
-""""""""""""""""""""""""""""""""""
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-At a intersection point :math:`I`, let :math:`P^-` and :math:`P^+` be its
+At a intersection point :math:`I`, let :math:`P_{-}` and :math:`P_{+}` be its
 predecessor and successor on :math:`P`. 
-Define :math:`Q^-` and :math:`Q^+` in the same way on :math:`Q`. 
+Define :math:`Q_{-}` and :math:`Q_{+}` in the same way on :math:`Q`. 
 To classify the contact, 
-compare the two neighbours of :math:`Q` with the directed path :math:`P^- \to I \to P^+`.
+compare the two neighbours of :math:`Q` with the directed path :math:`P_{-} \to I \to P_{+}`.
 
 .. _fig-clipping-contact-neighbours:
 
@@ -223,45 +220,47 @@ compare the two neighbours of :math:`Q` with the directed path :math:`P^- \to I 
    :alt: A solid blue P path and a dashed green Q path meet at I. The positive side of P is shaded dark gray, and the other side is light gray.
 
    Local paths at a shared vertex :math:`I`. The solid path follows
-   :math:`P^- \to I \to P^+`, and the dashed path shows :math:`Q^- \to I \to Q^+`.
+   :math:`P_{-} \to I \to P_{+}`, and the dashed path shows :math:`Q_{-} \to I \to Q_{+}`.
    For this right turn, dark gray marks points with positive signed area
    relative to at least one of the two directed edges of :math:`P`.
    The remaining region is light gray.
    Here the two neighbours of :math:`Q` lie on opposite sides of the directed path along :math:`P`.
 
-The two boundary paths through :math:`I` are :math:`P^- \to I \to P^+`
-and :math:`Q^- \to I \to Q^+`. The relative positions of these five
-points determine which of the seven intersection types applies.
+The two boundary paths through :math:`I` are :math:`P_{-} \to I \to P_{+}`
+and :math:`Q_{-} \to I \to Q_{+}`. The relative positions of these 5
+points determine which of the 7 intersection types applies. The name of each type describes the change in position of :math:`Q` relative to :math:`P` at :math:`I`. For example, *LEFT_ON* means that :math:`Q` changes from being left of :math:`P` to being on :math:`P` at :math:`I`. *BOUNCING* means that :math:`Q` is on the same side of :math:`P` before and after :math:`I`. The details of the classification are as follows:
 
 - **CROSSING.** See :numref:`fig-clipping-contact-neighbours`.
-- **BOUNCING.**
+- **BOUNCING.** if :math:`Q_{-}` and :math:`Q_{+}` lie on the same side of (:math:`P_{-}`, :math:`I`, :math:`P_{+}`), then :math:`P` does not cross :math:`Q` at :math:`I`, and we mark :math:`I` as bouncing.
 
   .. figure:: fig/intersection_vertex_bouncing.svg
      :align: center
-     :width: 520px
-     :alt: Both green Q neighbours lie on the dark gray side of the blue P path.
+     :width: 640px
+     :alt: Two panels show both Q neighbours on the left side of P and both on the right side of P, respectively.
 
      Both neighbours of :math:`Q` lie on the same side of :math:`P`.
+     They lie to the left of :math:`P` in the left panel and to its right
+     in the right panel.
 
-- **LEFT_ON.**
+- **LEFT_ON.** if :math:`P_{+}` is linked to :math:`Q_{+}` (or :math:`Q_{-}`) and :math:`Q_{-}` (or :math:`Q_{+}`) lies to the right of (:math:`P_{-}`, :math:`I`, :math:`P_{+}`), then :math:`P` changes from being left of :math:`Q` to being on :math:`Q` at :math:`I`.
 
   .. figure:: fig/intersection_vertex_left_on.svg
      :align: center
      :width: 520px
      :alt: The outgoing edge is shared, and the preceding Q vertex lies to the right of P.
 
-     The outgoing edge is shared, and :math:`Q^-` lies to the right of :math:`P`.
+     The outgoing edge is shared, and :math:`Q_{-}` lies to the right of :math:`P`.
 
-- **RIGHT_ON.**
+- **RIGHT_ON.** if :math:`P_{+}` is linked to :math:`Q_{+}` (or :math:`Q_{-}`) and :math:`Q_{-}` (or :math:`Q_{+}`) lies to the left of (:math:`P_{-}`, :math:`I`, :math:`P_{+}`), then :math:`P` changes from being right of :math:`Q` to being on :math:`Q` at :math:`I`.
 
   .. figure:: fig/intersection_vertex_right_on.svg
      :align: center
      :width: 520px
      :alt: The outgoing edge is shared, and the preceding Q vertex lies to the left of P.
 
-     The outgoing edge is shared, and :math:`Q^-` lies to the left of :math:`P`.
+     The outgoing edge is shared, and :math:`Q_{-}` lies to the left of :math:`P`.
 
-- **ON_ON.**
+- **ON_ON.** if :math:`P_{+}` is linked to :math:`Q_{+}` (or :math:`Q_{-}`) and :math:`P_{-}` is linked to :math:`Q_{-}` (or :math:`Q_{+}`), then both incident edges at :math:`I` are shared by :math:`P` and :math:`Q`.
 
   .. figure:: fig/intersection_vertex_on_on.svg
      :align: center
@@ -270,81 +269,98 @@ points determine which of the seven intersection types applies.
 
      Both incident edges at :math:`I` are shared by :math:`P` and :math:`Q`.
 
-- **ON_LEFT.**
+- **ON_LEFT.** if :math:`P_{-}` is linked to :math:`Q_{-}` (or :math:`Q_{+}`) and :math:`Q_{+}` (or :math:`Q_{-}`) lies to the right of (:math:`P_{-}`, :math:`I`, :math:`P_{+}`), then :math:`P` changes from being on :math:`Q` to being left of :math:`Q` at :math:`I`.
 
   .. figure:: fig/intersection_vertex_on_left.svg
      :align: center
      :width: 520px
      :alt: The incoming edge is shared, and the following Q vertex lies to the right of P.
 
-     The incoming edge is shared, and :math:`Q^+` lies to the right of :math:`P`.
+     The incoming edge is shared, and :math:`Q_{+}` lies to the right of :math:`P`.
 
-- **ON_RIGHT.**
+- **ON_RIGHT.** if :math:`P_{+}` is linked to :math:`Q_{+}` (or :math:`Q_{-}`) and :math:`Q_{-}` (or :math:`Q_{+}`) lies to the left of (:math:`P_{-}`, :math:`I`, :math:`P_{+}`), then :math:`P` changes from being on :math:`Q` to being right of :math:`Q` at :math:`I`.
 
   .. figure:: fig/intersection_vertex_on_right.svg
      :align: center
-     :width: 520px
      :alt: The incoming edge is shared, and the following Q vertex lies to the left of P.
 
-     The incoming edge is shared, and :math:`Q^+` lies to the left of :math:`P`.
+     The incoming edge is shared, and :math:`Q_{+}` lies to the left of :math:`P`.
 
-The signed area of a triangle tells us whether a point lies to the left
-or right of a directed edge. 
-For a left turn at :math:`I`, a point is
-locally on the left if it lies to the left of both incident edges. 
-For a right turn, a point is locally on the right if it lies to the right of
-both edges. For a straight path, either edge gives the same side.
-
-- **Crossing.** If :math:`Q^-` and :math:`Q^+` lie on opposite sides, the
-  walk crosses the other boundary at :math:`I`. Shown in :numref:`fig-clipping-contact-neighbours`.
-- **Bouncing.** If they lie on the same side, the boundaries touch at
-  :math:`I` and the walk stays on the same side.
-
-An incident edge is shared when its endpoints are linked to consecutive
-vertices on the other boundary. Carpio checks these links before testing
-the local sides in ``relativeSide()`` and ``classify()``.
 
 Labelling a shared chain
-""""""""""""""""""""""""
+^^^^^^^^^^^^^^^^^^^^^^^^
 
-When consecutive edges are shared, consider their vertices as one chain.
-Along :math:`P`, the first vertex changes from left or right to *on*
-the boundary of :math:`Q`. The intermediate vertices are *on/on*, and
-the last vertex changes from *on* to left or right. Compare the sides
-before and after the chain:
+When the boundaries begin to overlap at an intersection, follow :math:`P`
+along the shared edges until it leaves :math:`Q` on the left or right.
+The sides before and after the overlap determine whether the contact is
+a bounce or a crossing.
 
-- **Delayed crossing.** The sides differ, as in left/on followed by
-  on/right. The walk changes side across the chain.
-- **Delayed bouncing.** The sides match, as in left/on followed by
-  on/left. The walk returns to the same side.
+Let :math:`\mathrm{I} = (I_1, I_2, \ldots, I_k)`, with :math:`k > 1`,
+be the vertices of a chain of consecutive shared edges on :math:`P`,
+listed in traversal order. Label :math:`I_1` as :math:`x/\mathrm{on}`,
+the intermediate vertices :math:`I_2, \ldots, I_{k-1}` as
+:math:`\mathrm{on}/\mathrm{on}`, and :math:`I_k` as :math:`\mathrm{on}/y`,
+where :math:`x, y \in \{\mathrm{left}, \mathrm{right}\}`.
 
-``labelIntersections()`` stores the delayed label at both ends, clears
-the intermediate marks on the chain, and copies the classifications
-to the linked vertices on the other boundary.
+.. figure:: fig/intersection_shared_chain.svg
+   :name: fig-intersection-shared-chain
+   :align: center
+   :alt: Two panels show a shared chain of two edges. It ends at ON_RIGHT on the left and at ON_LEFT on the right.
+
+   The two boundaries share the chain :math:`P_i \to P_{i+1} \to P_{i+2}`.
+   In both panels, :math:`P_i` is ``LEFT_ON`` and :math:`P_{i+1}` is ``ON_ON``.
+   The left panel shows a delayed crossing because :math:`P_{i+2}` is ``ON_RIGHT``.
+   The right panel shows a delayed bounce because :math:`P_{i+2}` is ``ON_LEFT``.
+
+Each polygonal intersection chain :math:`\mathrm{I}` can then be classified as follows:
+
+- **Delayed crossing.** The sides differ, as in ``LEFT_ON`` followed by
+  ``ON_RIGHT``. The walk changes side across the chain. Shown in :numref:`fig-intersection-shared-chain`.
+- **Delayed bouncing.** The sides match, as in ``LEFT_ON`` followed by
+  ``ON_LEFT``. The walk returns to the same side. Shown in :numref:`fig-intersection-shared-chain`.
+
+Note that in the case of a delayed crossing we could actually mark any intersection vertex in :math:`\mathrm{I}` as crossing , as long as all other vertices in :math:`\mathrm{I}` are marked as bouncing.
 
 Marking entries and exits
-"""""""""""""""""""""""""
+^^^^^^^^^^^^^^^^^^^^^^^^^
 
-``markEntries()`` walks each boundary that needs crossing marks, starting
-at a vertex away from the other boundary. An even-odd test sets the initial
-state. A walk that starts outside is ready to enter, and a walk that starts
-inside is ready to exit. At a crossing, the algorithm records ``ENTRY`` or
-``EXIT`` and flips the state. A bounce leaves the state unchanged. If
-every vertex is shared, the midpoint of a non-overlapping edge can serve
-as the starting point. Completely coincident boundaries are handled by
-the separate ring-selection logic.
+Walk along a boundary ring of :math:`P` and keep track of whether the walk
+is inside or outside :math:`Q`. 
+Repeat the procedure with :math:`P` and :math:`Q` exchanged. 
+Visit rings with ordinary or delayed crossings for both operations. 
+For a union, also visit rings with ordinary or delayed
+bounces because these contacts can connect parts of the output boundary.
 
-The two ends of a delayed crossing receive the same entry or exit mark,
-since the state changes once across the chain. For intersection, an
-exiting chain uses its first endpoint as the crossing, and an entering
-chain uses its last. A delayed bounce flips the state at each end, so
-the state after the chain agrees with the state before it. The candidate
-pass promotes a delayed-bounce endpoint when both boundaries select the
-linked pair. It can also split a point contact into two linked crossings
-when both boundaries mark it as a split candidate. The union uses the
-complementary rules for which boundary pieces to keep.
+Start at a vertex off the other boundary. 
+If every vertex is shared, use an inserted midpoint on an edge that is not shared. 
+Use the even-odd rule at this point to set the first mark. 
+If the point is outside, the next crossing will be an ``ENTRY``. 
+If it is inside, the next crossing will be an ``EXIT``. 
+Carry this mark as you walk around the ring.
 
+- **Crossing.** Give the vertex the current mark, then switch ``ENTRY``
+  to ``EXIT`` or the other way around.
+- **Bouncing.** The walk stays on the same side, so keep the current mark.
+  Record the vertex as a candidate for splitting if the walk is inside
+  the other polygon for an intersection, or outside for a union. These
+  are the parts of the ring that the result keeps.
+- **Delayed crossing.** Give both ends of the shared chain the same mark
+  and switch it once after the last end. For an intersection, treat the
+  first end as the crossing if the walk arrives from inside, or the last
+  end if it arrives from outside. For a union, use the opposite end.
+  For example, a walk that arrives from outside carries ``ENTRY`` through
+  the shared chain. The intersection uses its last end, next to the
+  part of the walk inside the other polygon.
+- **Delayed bouncing.** Mark the two ends in turn and switch the mark after
+  each one. The original mark is restored after the chain because the walk
+  returns to the same side. If it arrives from inside for an intersection,
+  or from outside for a union, record both ends as crossing candidates.
 
+After marking both polygons, compare the candidates at each pair of linked
+vertices. A bounce is split only when both vertices are candidates. Each
+ring gets one extra vertex at the same point, and the two pairs are linked
+for tracing. At a shared-chain end, both linked vertices are marked as
+crossings if both are crossing candidates.
 
 .. [FHP2019] Foster, Hormann, and Popa (2019).
    Clipping simple polygons with degenerate intersections.
