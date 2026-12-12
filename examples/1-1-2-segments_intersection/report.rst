@@ -4,7 +4,7 @@ Problem 1 Two Segments Intersection
 Description
 -----------
 
-The example uses ``ClassifySegmentIntersection2()`` from
+The example uses ``ClassifySegmentIntersection()`` from
 ``intersection_2_segments.hpp`` to classify two closed segments P and Q.
 A zero-length segment is treated as a point.
 
@@ -29,7 +29,7 @@ and compares the ordered endpoints along the common line for collinear segments.
        are returned in the direction from the start of P toward its end.
 
 The example uses ``std::get_if`` to inspect the result. When it needs
-coordinates or parameters, it calls ``EvaluateSegmentIntersection2()`` with
+coordinates or parameters, it calls ``EvaluateSegmentIntersection()`` with
 the original endpoints in the same order. The evaluator returns the point,
 its parameter ``alpha`` on P, and its parameter ``beta`` on Q. A start has
 parameter 0, an end has parameter 1, and a degenerate segment uses parameter

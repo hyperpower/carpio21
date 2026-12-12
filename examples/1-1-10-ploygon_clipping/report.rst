@@ -43,13 +43,12 @@ The problem follows Section 2 of [FHP2019]_.
 Algorithm Description
 =====================
 
-Following [FHP2019]_, the algorithm has 5 main phases:
+Following [FHP2019]_, the algorithm has 4 main phases:
 
 - **Build Clipping Data Structure**: Build a data structure that represents the two input polygons and edges. 
 - **Intersection Phase**: Find the intersection points and segments of the polygons.
-- **Labelling phase**: 
-- **Tracing phase**
-- **Post-processing phase**: Build the output polygons from the labelled data structure.
+- **Labelling phase**: Label the intersection points and segments to determine how the boundaries meet. 
+- **Tracing phase**: Trace the output boundaries from the labelled data structure.
 
 
 Build clipping data structure
@@ -321,6 +320,15 @@ Each polygonal intersection chain :math:`\mathrm{I}` can then be classified as f
 
 Note that in the case of a delayed crossing we could actually mark any intersection vertex in :math:`\mathrm{I}` as crossing , as long as all other vertices in :math:`\mathrm{I}` are marked as bouncing.
 
+.. figure:: fig/intersection_labels.svg
+   :name: fig-intersection-labels
+   :align: center
+   :alt: The example polygons with one classification label at each of the nine shared points
+
+   Labels after ``labelIntersections`` for the polygons in
+   :numref:`fig-intersection-steps`. 
+
+
 Marking entries and exits
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -356,11 +364,61 @@ Carry this mark as you walk around the ring.
   returns to the same side. If it arrives from inside for an intersection,
   or from outside for a union, record both ends as crossing candidates.
 
+The following figures show the stored ``enex`` marks and candidate sets
+after both calls to ``markEntries`` for the intersection of the polygons in
+:numref:`fig-intersection-steps`. The candidate sets are shown before pairing.
+
+.. figure:: fig/intersection_entries_p.svg
+   :name: fig-intersection-entries-p
+   :align: center
+   :alt: Entry and exit marks on P with an empty first candidate set
+
+   Entry and exit marks on :math:`P`. The call returns an empty
+   ``firstCandidates`` set.
+
+.. figure:: fig/intersection_entries_q.svg
+   :name: fig-intersection-entries-q
+   :align: center
+   :alt: Entry and exit marks on Q with two split and two crossing candidates
+
+   Entry and exit marks on :math:`Q`. In ``secondCandidates``, ``S`` marks
+   two split candidates and ``C`` marks two crossing candidates. A point
+   marked ``N / S`` has a split candidate with ``enex`` set to ``NEITHER``.
+
 After marking both polygons, compare the candidates at each pair of linked
 vertices. A bounce is split only when both vertices are candidates. Each
 ring gets one extra vertex at the same point, and the two pairs are linked
 for tracing. At a shared-chain end, both linked vertices are marked as
 crossings if both are crossing candidates.
+
+Tracing phase
+-------------
+
+Start at an unvisited crossing on :math:`P`. For an intersection, follow
+the part of the current ring inside the other polygon. At an ``ENTRY``
+vertex, walk forward along ``next`` to an ``EXIT`` vertex. At an ``EXIT``
+vertex, walk backward along ``prev`` to an ``ENTRY`` vertex. For a union,
+reverse these directions to follow the parts outside the other polygon.
+At the opposite mark, switch rings through ``neighbour`` and use the mark
+on the new ring to choose the next direction. Returning to the starting
+vertex closes one boundary. Repeat from any remaining unvisited crossing
+until all such boundaries are closed.
+
+.. figure:: fig/tracing_intersection.svg
+   :name: fig-tracing-intersection
+   :align: center
+   :alt: Gold intersection boundary with a horizontal edge from (3, 0) to (5, 0)
+
+   Intersection :math:`\mathcal{P} \cap \mathcal{Q}`. 
+
+.. figure:: fig/tracing_union.svg
+   :name: fig-tracing-union
+   :align: center
+   :alt: Gold union boundary passing through Q4 between the same two crossings
+
+   Union :math:`\mathcal{P} \cup \mathcal{Q}`. 
+
+
 
 .. [FHP2019] Foster, Hormann, and Popa (2019).
    Clipping simple polygons with degenerate intersections.

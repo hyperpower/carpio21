@@ -146,6 +146,7 @@ class Runer:
         return self._info["name"]
 
     def show_info(self):
+        self.print_bar("info")
         for k, v in self._info.items():
             logger.info("%15s : %s", k, v)
 
@@ -162,6 +163,7 @@ class Runer:
         clean(self._path.this, self._orifiles)
 
     def cmake(self):
+        self.print_bar("make")
         path_build = os.path.join(self._path.this, "build")
         if platform.system() == "Darwin":
             cmd = [
@@ -189,6 +191,7 @@ class Runer:
             logger.info(result.stdout.rstrip())
 
     def build(self):
+        self.print_bar("build")
         project_name = self._info["name"]
         cmd = [
             "cmake",
@@ -211,9 +214,10 @@ class Runer:
             logger.info(result.stdout.rstrip())
     
     def print_bar(self, name):
-        logger.info(TermColor.BLUE + '===== {:^10s} ====='.format(name)+ TermColor.RESET )
+        print_bar(name)
 
     def execute(self):
+        self.print_bar("execute")
         current = os.getcwd()
         os.chdir(self._path.this)
         exe = self._path.this + "/build/Release/main.exe"
@@ -237,6 +241,7 @@ class Runer:
             return False
 
     def execute_mpi(self):
+        self.print_bar("execute by mpi")
         current = os.getcwd()
         os.chdir(self._path.this)
         exe = self._path.this + "/build/Release/main.exe"
@@ -261,6 +266,7 @@ class Runer:
         
 
     def plot(self):
+        self.print_bar("plot")
         plot_file = os.path.join(self._path.this, "plot.py")
         if not os.path.isfile(plot_file):
             return False
@@ -283,6 +289,7 @@ class Runer:
             shutil.rmtree(doc_dir)
 
     def build_doc(self, *, builder="html", output_dir=None, warnings_as_errors=False):
+        self.print_bar("build doc")
         # 
         doc_dir        = os.path.abspath(os.path.join(self._path.this, "doc"))
         doc_source_dir = os.path.abspath(os.path.join(self._path.this, "doc/source"))
@@ -343,20 +350,18 @@ class Runer:
             self._info[n] = 0.0
 
     def _run_all(self):
+        self.print_bar("run all")
         run_flag = True
         self.clean()
-        print_bar("make")
         t  = time.perf_counter()
         #
         self.mkdir_all()
         self.cmake()
         #
         self._info["make_wall_time"] = time.perf_counter() - t
-        print_bar("build")
         t  = time.perf_counter()
         self.build()
         self._info["build_wall_time"] = time.perf_counter() - t
-        print_bar("execute")
         t  = time.perf_counter()
         if(self._num_mpi > 1):
             run_flag = self.execute_mpi()
@@ -365,13 +370,10 @@ class Runer:
         self._info["execute_wall_time"] = time.perf_counter() - t
         if run_flag is not True:
             return run_flag
-        print_bar("plot")
         t  = time.perf_counter()
         self.plot()
         self._info["plot_wall_time"] = time.perf_counter() - t
-        print_bar("build doc")
         self.build_doc()
-        print_bar("info")
         self.show_info()
 
 
@@ -381,7 +383,6 @@ class Runer:
             record["clean"] = True
             self.clean()
         if args.make:
-            logger.info("make ===== ")
             t  = time.perf_counter()
             record["make"] = True
             #
@@ -395,25 +396,21 @@ class Runer:
             self.build()
             self._info["build_wall_time"] = time.perf_counter() - t
         if args.execute:
-            logger.info("execute ===== ")
             t  = time.perf_counter()
             record["execute"] = True
             self.execute()
             self._info["execute_wall_time"] = time.perf_counter() - t
         if args.mpi:
-            logger.info("execute by mpi ===== ")
             t  = time.perf_counter()
             record["execute"] = True
             self.execute_mpi()
             self._info["execute_wall_time"] = time.perf_counter() - t
         if args.plot:
-            logger.info("plot ======== ")
             t  = time.perf_counter()
             record["plot"] = True
             self.plot()
             self._info["plot_wall_time"] = time.perf_counter() - t
         if args.document:
-            logger.info(" build document ===== ")
             t  = time.perf_counter()
             record["document"] = True
             self.clean_doc()
@@ -426,7 +423,6 @@ class Runer:
             
 
         if len(record) == 0:
-            self.print_bar("run all")
             record["run_all"] = True
             self._run_all()
 

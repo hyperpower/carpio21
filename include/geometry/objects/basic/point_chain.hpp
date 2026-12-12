@@ -399,7 +399,7 @@ bool IsInOn(const Point_<TYPE, 2>& p, const PointChain_<TYPE, 2>& pc){
     pc.for_each_edge([&p, &wn](const Point& ps, const Point& pe){
         if(ps.y() <= p.y()){
             if(pe.y() >= p.y()){
-                auto pos = OnWhichSide7(ps, pe, p);
+                auto pos = ClassifyPointToSegment(ps, pe, p);
                 if(pos == _PS_LEFT_){
                     ++wn;
                 }else if(  pos == _PS_ON_END_
@@ -411,7 +411,7 @@ bool IsInOn(const Point_<TYPE, 2>& p, const PointChain_<TYPE, 2>& pc){
             }
         }else{
             if(pe.y() <= p.y()){
-                auto pos = OnWhichSide7(ps, pe, p);
+                auto pos = ClassifyPointToSegment(ps, pe, p);
                 if(pos == _PS_RIGHT_){
                     --wn;
                 }else if(  pos == _PS_ON_END_

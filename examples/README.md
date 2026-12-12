@@ -20,13 +20,13 @@ This folder include all the examples for Carpio project.
 
    1-1-6 :construction:          Affine Transformation  
 
-   1-1-7 Triangles Intersection 
+   1-1-7 Affine Transformation 
 
    1-1-8 Distance and Nearest Point 
 
    1-1-9 Polygon Partition
 
-   1-1-10 Polygon collision detection
+   1-1-10 Polygon Clipping
 
    1-1-11 Polygon boolean
 

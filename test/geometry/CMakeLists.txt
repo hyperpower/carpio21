@@ -9,6 +9,7 @@ set(Sources
     # test_error_area.cpp
     # test_polyon_clip.cpp
     test_intersection_2_segments.cpp
+    test_clipping_segments.cpp
     # test_boolean_polygon.cpp
     # test_intersection_eclipse.cpp
     # test_line_circle.cpp

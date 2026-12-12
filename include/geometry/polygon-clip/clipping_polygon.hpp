@@ -29,17 +29,7 @@ public:
     using NodeIterator = ClippingNodeIterator_<TYPE>;
     using EdgeIterator = ClippingEdgeIterator_<TYPE>;
     
-    bool closed() const {
-        return true;
-    }
-
-    bool empty() const {
-        return _nodes.empty();
-    }
-
-    unsigned int size() const {
-        return static_cast<unsigned int>(_nodes.size());
-    }
+    
 
     ClippingPolygon_() = default;
 
@@ -129,6 +119,18 @@ public:
         }
         _nodes.clear();
         _root = nullptr;
+    }
+    
+    bool closed() const {
+        return true;
+    }
+
+    bool empty() const {
+        return _nodes.empty();
+    }
+
+    unsigned int size() const {
+        return static_cast<unsigned int>(_nodes.size());
     }
 
     NodeIterator vertices(IteratorType type = IteratorType::ALL, pNode first = nullptr) const {

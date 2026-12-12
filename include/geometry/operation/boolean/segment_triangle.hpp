@@ -449,7 +449,7 @@ protected:
         return _on_which_side(p1, p2, p3);
     }
     static int _on_which_side(const Vec&p1, const Vec&p2, const Vec& p3){
-        auto tri = OnWhichSide3(p1, p2, p3);
+        auto tri = OrientSign(p1, p2, p3);
         switch(tri){
             case _POSITIVE_:{return 1; break;}
             case _ZERO_:    {return 0; break;}

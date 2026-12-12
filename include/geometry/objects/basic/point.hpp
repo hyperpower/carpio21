@@ -775,7 +775,7 @@ Point_<TYPE, 3> Cross(const Point_<TYPE, 3>& a, const Point_<TYPE, 3>& b){
 }
 // 1D
 template<typename TYPE>
-Trinary OnWhichSide3(
+Trinary OrientSign(
         const TYPE& p,
         const TYPE& v) {
     if (v > p) {
@@ -789,7 +789,7 @@ Trinary OnWhichSide3(
 
 // 2D
 template<typename TYPE>
-Trinary OnWhichSide3(
+Trinary OrientSign(
         const Point_<TYPE, 2>& p0,
         const Point_<TYPE, 2>& p1,
         const Point_<TYPE, 2>& p2) {
@@ -804,7 +804,7 @@ Trinary OnWhichSide3(
 }
 // 3D
 template<typename TYPE>
-Trinary OnWhichSide3(
+Trinary OrientSign(
         const Point_<TYPE, 3>& p0,
         const Point_<TYPE, 3>& p1,
         const Point_<TYPE, 3>& p2,

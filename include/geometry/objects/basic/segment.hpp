@@ -6,6 +6,7 @@
 #include "point.hpp"
 //#include "box.hpp"
 #include <array>
+#include <optional>
 #include <vector>
 #include <type_traits>
 #include <typeinfo>
@@ -500,24 +501,26 @@ inline auto EnclosureDiagonal(const Segment_<TYPE, DIM>& s1, const Segment_<TYPE
 // ________________________________
 //   6  |---o---->-x- |  OUT_END
 enum PointToSegmentPosition {
-	_PS_IN_        = 0,  //
-	_PS_LEFT_      = 1,  //
-	_PS_RIGHT_     = 2,  //
-	_PS_ON_START_  = 3,  //
-	_PS_ON_END_    = 4,  //
-	_PS_OUT_START_ = 5,  //
-	_PS_OUT_END_   = 6,  //
+	_PS_IN_         = 0,  //
+	_PS_LEFT_       = 1,  //
+	_PS_RIGHT_      = 2,  //
+	_PS_ON_START_   = 3,  //
+	_PS_ON_END_     = 4,  //
+	_PS_OUT_START_  = 5,  //
+	_PS_OUT_END_    = 6,  //
+	_PS_DEGENERATE_ = 7, ///< Both endpoints coincide.
 };
 
 inline PointToSegmentPosition ToPointToSegmentPosition(int idx){
 	switch(idx){
-		case 0 : return _PS_IN_       ;  break;
-		case 1 : return _PS_LEFT_     ;  break;
-		case 2 : return _PS_RIGHT_    ;  break;
-		case 3 : return _PS_ON_START_ ;  break;
-		case 4 : return _PS_ON_END_   ;  break;
-		case 5 : return _PS_OUT_START_;  break;
-		case 6 : return _PS_OUT_END_  ;  break;
+		case 0 : return _PS_IN_       ;  
+		case 1 : return _PS_LEFT_     ;  
+		case 2 : return _PS_RIGHT_    ; 
+		case 3 : return _PS_ON_START_ ;  
+		case 4 : return _PS_ON_END_   ;  
+		case 5 : return _PS_OUT_START_;  
+		case 6 : return _PS_OUT_END_  ;  
+		case 7 : return _PS_DEGENERATE_;
 	}
 	SHOULD_NOT_REACH;
 	return _PS_IN_; //make complier happy
@@ -525,141 +528,86 @@ inline PointToSegmentPosition ToPointToSegmentPosition(int idx){
 
 inline std::string ToString(const PointToSegmentPosition& ps){
 	switch(ps){
-	case _PS_IN_       :  return "IN";        break;
-	case _PS_LEFT_     :  return "LEFT";      break;
-	case _PS_RIGHT_    :  return "RIGHT";     break;
-	case _PS_ON_START_ :  return "ON_START";  break;
-	case _PS_ON_END_   :  return "ON_END";    break;
-	case _PS_OUT_START_:  return "OUT_START"; break;
-	case _PS_OUT_END_  :  return "OUT_END";   break;
+	case _PS_IN_       :  return "IN";        
+	case _PS_LEFT_     :  return "LEFT";      
+	case _PS_RIGHT_    :  return "RIGHT";     
+	case _PS_ON_START_ :  return "ON_START";  
+	case _PS_ON_END_   :  return "ON_END";    
+	case _PS_OUT_START_:  return "OUT_START"; 
+	case _PS_OUT_END_  :  return "OUT_END";   
+	case _PS_DEGENERATE_: return "DEGENERATE";
 	}
 	SHOULD_NOT_REACH;
 	return "ERROR PointToSegmentPosition";
 }
 
-// For 1D
-// NO _PS_LEFT_ and _PS_RIGHT_
-template<typename TYPE>
-PointToSegmentPosition OnWhichSide5Increase(
-		const TYPE& min,  // start
-		const TYPE& max,  // end
-		const TYPE& v){
-	ASSERT(min <= max);
-	if (v ==  min){
-		return _PS_ON_START_;
-	}else if(v == max){
-		return _PS_ON_END_;
-	}else if (v < min){
-		return _PS_OUT_START_;
-	}else if (v > max){
-		return _PS_OUT_END_;
-	}else{
-		return _PS_IN_;
-	}
+// Classify a scalar relative to a directed interval.
+template<Number Value>
+PointToSegmentPosition ClassifyPointToSegment(
+		const Value& start, const Value& end, const Value& value) {
+	if (start == end)   return _PS_DEGENERATE_;
+	if (value == start) return _PS_ON_START_;
+	if (value == end)   return _PS_ON_END_;
+
+	const bool increasing = start <= end;
+	if (increasing ? value < start : value > start) return _PS_OUT_START_;
+	if (increasing ? value > end   : value < end)   return _PS_OUT_END_;
+	return _PS_IN_;
 }
 
-template<typename TYPE>
-PointToSegmentPosition OnWhichSide5Decrease(
-		const TYPE& max,  // start
-		const TYPE& min,  // end
-		const TYPE& v){
-	ASSERT(min >= max);
-	if (v ==  min){
-		return _PS_ON_END_;
-	}else if(v == max){
-		return _PS_ON_START_;
-	}else if (v < min){
-		return _PS_OUT_END_;
-	}else if (v > max){
-		return _PS_OUT_START_;
-	}else{
-		return _PS_IN_;
-	}
-}
+namespace detail {
 
 template<typename TYPE>
-PointToSegmentPosition OnWhichSide5(
-		const TYPE& start,  // start
-		const TYPE& end,    // end
-		const TYPE& v){
-	if(start <= end){
-		return OnWhichSide5Increase(start, end, v);
-	}else{
-		return OnWhichSide5Decrease(start, end, v);
-	}
-}
-
-// 2D
-template<typename TYPE>
-PointToSegmentPosition OnWhichSide7(
+std::optional<PointToSegmentPosition> ClassifySegmentEndpoint(
 		const Point_<TYPE, 2>& ps,
 		const Point_<TYPE, 2>& pe,
 		const Point_<TYPE, 2>& p) {
-	// 1 Is equal
-	if(p == ps){
-		return _PS_ON_START_;
+	if (ps == pe) return _PS_DEGENERATE_;
+	if (p == ps)  return _PS_ON_START_;
+	if (p == pe)  return _PS_ON_END_;
+	return std::nullopt;
+}
+
+} // namespace detail
+
+/// Requires p to lie on the closed segment [ps, pe].
+template<typename TYPE>
+PointToSegmentPosition ClassifyPointOnSegment(
+		const Point_<TYPE, 2>& ps,
+		const Point_<TYPE, 2>& pe,
+		const Point_<TYPE, 2>& p) {
+	return detail::ClassifySegmentEndpoint(ps, pe, p).value_or(_PS_IN_);
+}
+
+/// Classify an arbitrary point relative to the directed segment.
+template<typename TYPE>
+PointToSegmentPosition ClassifyPointToSegment(
+		const Point_<TYPE, 2>& ps,
+		const Point_<TYPE, 2>& pe,
+		const Point_<TYPE, 2>& p) {
+	if (const auto endpoint = detail::ClassifySegmentEndpoint(ps, pe, p)) {
+		return *endpoint;
 	}
-	if(p == pe){
-		return _PS_ON_END_;
+
+	const auto sign = OrientSign(ps, pe, p);
+	if (sign == _POSITIVE_) return _PS_LEFT_;
+	if (sign == _NEGATIVE_) return _PS_RIGHT_;
+
+	// Project collinear points onto an axis where the endpoints differ.
+	if (ps.x() != pe.x()) {
+		return ClassifyPointToSegment(ps.x(), pe.x(), p.x());
 	}
-	// 2 calculate cross
-	const auto tmp = Orient(ps, pe, p);
-	if (tmp > 0) {
-		return _PS_LEFT_;
-	} else if (tmp < 0) {
-		return _PS_RIGHT_;
-	} else {
-		TYPE dx = pe.x() - ps.x();
-		if (dx > 0) {
-			if (p.x() > pe.x()) {
-				return _PS_OUT_END_;
-			}else if(p.x() < ps.x()){
-				return _PS_OUT_START_;
-			}else if(p.x() < pe.x() && p.x() > ps.x()){
-				return _PS_IN_;
-			}else{
-				throw std::logic_error("Invalid Location");
-			}
-		} else if (dx < 0) {
-			if (p.x() < pe.x()) {
-				return _PS_OUT_END_;
-			} else if (p.x() > ps.x()) {
-				return _PS_OUT_START_;
-			} else if (p.x() > pe.x() && p.x() < ps.x()) {
-				return _PS_IN_;
-			} else {
-				throw std::logic_error("Invalid Location");
-			}
-		} else { //equal to zero
-			TYPE dy = pe.y() - ps.y();
-			if (dy > 0) {
-				if (p.y() > pe.y()) {
-					return _PS_OUT_END_;
-				} else if (p.y() < ps.y()) {
-					return _PS_OUT_START_;
-				} else {
-					return _PS_IN_;
-				}
-			} else if (dy < 0) {
-				if (p.y() < pe.y()) {
-					return _PS_OUT_END_;
-				} else if (p.y() > ps.y()) {
-					return _PS_OUT_START_;
-				} else {
-					return _PS_IN_;
-				} 
-			}else{
-				throw std::logic_error("Invalid Location");
-			}
-		}
+	if (ps.y() != pe.y()) {
+		return ClassifyPointToSegment(ps.y(), pe.y(), p.y());
 	}
+	throw std::logic_error("Invalid Location");
 }
 
 template<typename TYPE>
-PointToSegmentPosition OnWhichSide7(
+PointToSegmentPosition ClassifyPointToSegment(
 		const Segment_<TYPE, 2>& seg,
 		const Point_<TYPE, 2>& pe) {
-	return OnWhichSide7(seg.ps(), seg.pe(), pe);
+	return ClassifyPointToSegment(seg.ps(), seg.pe(), pe);
 }
 
 // ------>

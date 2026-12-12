@@ -264,13 +264,13 @@ public:
 			Segment_<vt, Dim> seg(xs, xe, ys, ye);
 			int res = 0;
 			Point p(this->get(_M_, _X_), this->get(_M_, _Y_));
-			res += OnWhichSide3(seg, p);
+			res += OrientSign(seg.ps(), seg.pe(), p);
 			p.reconstruct(this->get(_P_, _X_), this->get(_M_, _Y_));
-			res += OnWhichSide3(seg, p);
+			res += OrientSign(seg.ps(), seg.pe(), p);
 			p.reconstruct(this->get(_P_, _X_), this->get(_P_, _Y_));
-			res += OnWhichSide3(seg, p);
+			res += OrientSign(seg.ps(), seg.pe(), p);
 			p.reconstruct(this->get(_M_, _X_), this->get(_P_, _Y_));
-			res += OnWhichSide3(seg, p);
+			res += OrientSign(seg.ps(), seg.pe(), p);
 			return !(res == 4 || res == -4);
 		} else if constexpr (Dim == 3) {
 			ASSERT_MSG(false, "unfinish 3d");
@@ -523,13 +523,13 @@ public:
 			Segment_<vt, Dim> seg(xs, xe, ys, ye);
 			int res = 0;
 			Point_<vt, Dim> p(this->get(_M_, _X_), this->get(_M_, _Y_));
-			res += OnWhichSide3(seg, p);
+			res += OrientSign(seg.ps(), seg.pe(), p);
 			p.reconstruct(this->get(_P_, _X_), this->get(_M_, _Y_));
-			res += OnWhichSide3(seg, p);
+			res += OrientSign(seg.ps(), seg.pe(), p);
 			p.reconstruct(this->get(_P_, _X_), this->get(_P_, _Y_));
-			res += OnWhichSide3(seg, p);
+			res += OrientSign(seg.ps(), seg.pe(), p);
 			p.reconstruct(this->get(_M_, _X_), this->get(_P_, _Y_));
-			res += OnWhichSide3(seg, p);
+			res += OrientSign(seg.ps(), seg.pe(), p);
 			if (res == 4 || res == -4) {
 				return false;
 			} else {

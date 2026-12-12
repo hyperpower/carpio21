@@ -291,8 +291,8 @@ public:
             _get_relation();
         }
         if((idx == 2 || idx == 3) && (_position[idx] == -1)){
-            _position[2] = OnWhichSide7(*(_arrp[0]), *(_arrp[1]), *(_arrp[2]));
-            _position[3] = OnWhichSide7(*(_arrp[0]), *(_arrp[1]), *(_arrp[3]));
+            _position[2] = ClassifyPointToSegment(*(_arrp[0]), *(_arrp[1]), *(_arrp[2]));
+            _position[3] = ClassifyPointToSegment(*(_arrp[0]), *(_arrp[1]), *(_arrp[3]));
         }
         return ToPointToSegmentPosition(_position[idx]);
     }
@@ -333,11 +333,11 @@ protected:
         }
     }
     void _get_relation(){
-        _position[0] = OnWhichSide7(*(_arrp[2]), *(_arrp[3]), *(_arrp[0]));
-        _position[1] = OnWhichSide7(*(_arrp[2]), *(_arrp[3]), *(_arrp[1]));
+        _position[0] = ClassifyPointToSegment(*(_arrp[2]), *(_arrp[3]), *(_arrp[0]));
+        _position[1] = ClassifyPointToSegment(*(_arrp[2]), *(_arrp[3]), *(_arrp[1]));
         if(_get_ss_type1() == _SS_FURTHER_){
-            _position[2] = OnWhichSide7(*(_arrp[0]), *(_arrp[1]), *(_arrp[2]));
-            _position[3] = OnWhichSide7(*(_arrp[0]), *(_arrp[1]), *(_arrp[3]));
+            _position[2] = ClassifyPointToSegment(*(_arrp[0]), *(_arrp[1]), *(_arrp[2]));
+            _position[3] = ClassifyPointToSegment(*(_arrp[0]), *(_arrp[1]), *(_arrp[3]));
         }
     }
 

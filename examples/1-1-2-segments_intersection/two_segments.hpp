@@ -115,12 +115,12 @@ int a_case(const std::string& figure_name,
     seg2.pe() = p4;
     seg2.set_name("Q");
 
-    const auto result = ClassifySegmentIntersection2(p1, p2, p3, p4);
+    const auto result = ClassifySegmentIntersection(p1, p2, p3, p4);
     std::cout << ToString(result) << '\n';
 
     std::vector<Point> intersection;
     const auto add_hit = [&](const auto& event) {
-        const auto hit = EvaluateSegmentIntersection2(event, p1, p2, p3, p4);
+        const auto hit = EvaluateSegmentIntersection(event, p1, p2, p3, p4);
         intersection.push_back(hit.point);
         std::cout << "  Point " << hit.point << "  alpha=" << hit.alpha
                   << "  beta=" << hit.beta << '\n';

@@ -137,7 +137,8 @@ Tables and downloads
      - 0.45 ms
 
 .. table:: Placeholder system information
-
+   :class: report-table
+   
    ====================  ===================
    Item                  Value
    ====================  ===================

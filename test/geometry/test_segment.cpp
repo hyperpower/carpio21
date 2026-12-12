@@ -79,7 +79,7 @@ TEST(segment, segment_point_location){
 
     std::cout << "The segemnt is :" << seg << std::endl;
     std::cout << "The point is   :" << p << std::endl;
-    auto side = OnWhichSide7(seg, p);
+    auto side = ClassifyPointToSegment(seg, p);
     std::cout << "Position       :" << ToString(side) << std::endl;
     ASSERT_EQ(side, _PS_OUT_END_);
 }

@@ -274,9 +274,11 @@ struct IsContainer : std::integral_constant<bool,
 { };
 
 template<typename T>
-struct IsNumber : std::integral_constant<bool,
-      std::is_arithmetic<T>::value> { 
-};
+struct IsNumber : std::bool_constant<
+    std::is_arithmetic_v<T> && !std::is_same_v<std::remove_cv_t<T>, bool>> {};
+
+template<typename T>
+concept Number = IsNumber<std::remove_cvref_t<T>>::value;
 
 struct ArithmeticTag: public BaseTag{};
 
@@ -308,22 +310,6 @@ DEFINE_TYPE_NAME(bool, "bool")
 DEFINE_TYPE_NAME(uint32_t, "uint")
 DEFINE_TYPE_NAME(uint64_t, "uint")
 // add your custom types' definitions
-
-// template <typename Callable, typename... Args>
-// decltype(auto) Invoke(Callable &&op, Args &&... args) {
-//   if constexpr (std::is_same<std::invoke_result<Callable, Args...>::type, void>::value) {
-//     // return type is void:
-//     std::invoke(std::forward<Callable>(op), std::forward<Args>(args)...);
-//     // ... 
-//     return;
-//   } else {
-//     // return type is not void:
-//     decltype(auto) ret{
-//         std::invoke(std::forward<Callable>(op), std::forward<Args>(args)...)};
-//     // ... 
-//     return ret;
-//   }
-// }
 
 
 /*
@@ -422,9 +408,9 @@ enum Trinary {
 
 inline std::string ToString(const Trinary& t){
     switch(t){
-        case _POSITIVE_: {return "POSITIVE";break;}
-        case _ZERO_:     {return "ZERO";    break;}
-        case _NEGATIVE_: {return "NEGATIVE";break;}
+        case _POSITIVE_: {return "POSITIVE";}
+        case _ZERO_:     {return "ZERO";    }
+        case _NEGATIVE_: {return "NEGATIVE";}
     }
     return "ERROR";
 }
@@ -444,17 +430,12 @@ inline int Sign(const TYPE& x) {
     }
 }
 
-
-
 inline int LoopNext(const int& bgn, const int& end, const int& cur){
     return (cur == end) ? bgn : cur + 1;
 }
 inline int LoopPrev(const int& bgn, const int& end, const int& cur){
     return (cur == bgn) ? end : cur - 1;
 }
-
-
-
 
 
 }

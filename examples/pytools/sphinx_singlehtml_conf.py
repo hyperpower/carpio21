@@ -2,6 +2,8 @@ import datetime
 import sys
 from pathlib import Path
 
+from sphinx.environment.adapters.toctree import TocTree
+
 sys.path.insert(0, str(Path(__file__).resolve().parent / 'extensions'))
 
 extensions = ['sphinx.ext.autodoc',
@@ -62,4 +64,24 @@ html_show_sourcelink = False
 html_static_path = ['_static']
 # AnimateImages 2.3.1 is bundled with its MIT license for offline reports.
 html_js_files = ['animate-images.umd.min.js', 'animated-figure.js']
-html_css_files = ['animated-figure.css', 'report-color-scheme.css']
+html_css_files = [
+    'animated-figure.css',
+    'report-color-scheme.css',
+    'report-tables.css',
+]
+
+
+def add_singlehtml_local_toc(app, pagename, templatename, context, doctree):
+    """Use the report headings when singlehtml has no global toctree."""
+    if app.builder.name != "singlehtml" or context.get("display_toc"):
+        return
+    if app.env.toc_num_entries.get(pagename, 0) <= 1:
+        return
+
+    toc = TocTree(app.env).get_toc_for(pagename, app.builder)
+    context["toc"] = app.builder.render_partial(toc)["fragment"]
+    context["display_toc"] = True
+
+
+def setup(app):
+    app.connect("html-page-context", add_singlehtml_local_toc)

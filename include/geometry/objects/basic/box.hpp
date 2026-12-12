@@ -6,6 +6,7 @@
 #include "segment.hpp"
 #include <array>
 #include <map>
+#include <stdexcept>
 #include "utility/any.hpp"
 
 #undef max
@@ -286,6 +287,9 @@ std::ostream& operator<<(std::ostream& stream, const Box_<TYPE, DIM>& box) {
 // 11    12    13    14    15
 //
 inline int _ToInt(const PointToSegmentPosition& ps){
+	if (ps == _PS_DEGENERATE_) {
+		throw std::invalid_argument("A degenerate segment has no box position code");
+	}
 //	_PS_IN_        = 0  --> 3
 //	_PS_LEFT_      = 1  --> 6 == NOT USE
 //	_PS_RIGHT_     = 2  --> 7 == NOT USE
@@ -302,8 +306,8 @@ int PointToBoxPositionCode(
 		const TYPE& minx, const TYPE& miny,
 		const TYPE& maxx, const TYPE& maxy,
 		const TYPE& vx,   const TYPE& vy){
-	auto positionx =  OnWhichSide5(minx, maxx, vx);
-	auto positiony =  OnWhichSide5(miny, maxy, vy);
+	auto positionx =  ClassifyPointToSegment(minx, maxx, vx);
+	auto positiony =  ClassifyPointToSegment(miny, maxy, vy);
 	auto nx        = _ToInt(positionx);
 	auto ny        = _ToInt(positiony);
 	return (ny * 10) + nx;
@@ -314,9 +318,9 @@ int PointToBoxPositionCode(
 		const TYPE& minx, const TYPE& miny, const TYPE& minz,
 		const TYPE& maxx, const TYPE& maxy, const TYPE& maxz,
 		const TYPE& vx,   const TYPE& vy,   const TYPE& vz){
-	auto positionx =  OnWhichSide5(minx, maxx, vx);
-	auto positiony =  OnWhichSide5(miny, maxy, vy);
-	auto positionz =  OnWhichSide5(minz, maxz, vz);
+	auto positionx =  ClassifyPointToSegment(minx, maxx, vx);
+	auto positiony =  ClassifyPointToSegment(miny, maxy, vy);
+	auto positionz =  ClassifyPointToSegment(minz, maxz, vz);
 	auto nx        = _ToInt(positionx);
 	auto ny        = _ToInt(positiony);
 	auto nz        = _ToInt(positionz);
@@ -329,7 +333,7 @@ int PointToBoxPositionCode(
 		const Point_<TYPE, DIM>& pmax,
 		const Point_<TYPE, DIM>& p){
 	if(DIM == 1){
-		auto position = OnWhichSide5(pmin.x(), pmax.x(), p.x());
+		auto position = ClassifyPointToSegment(pmin.x(), pmax.x(), p.x());
 		return _ToInt(position);
 	}else if(DIM == 2){
 		return PointToBoxPositionCode(
@@ -355,17 +359,17 @@ template<typename TYPE, St DIM>
 bool IsInOn(
 		const Box_<TYPE, DIM>& box,
 		const Point_<TYPE, DIM>& p){
-	auto pos =  OnWhichSide5(box.min(_X_), box.max(_X_), p.x());
+	auto pos =  ClassifyPointToSegment(box.min(_X_), box.max(_X_), p.x());
 	if(pos == _PS_OUT_START_ || pos == _PS_OUT_END_){
 		return false;
 	}
 	if (DIM >= 2) {
-		pos = OnWhichSide5(box.min(_Y_), box.max(_Y_), p.y());
+		pos = ClassifyPointToSegment(box.min(_Y_), box.max(_Y_), p.y());
 		if (pos == _PS_OUT_START_ || pos == _PS_OUT_END_) {
 			return false;
 		}
 		if (DIM == 3) {
-			pos = OnWhichSide5(box.min(_Z_), box.max(_Z_), p.z());
+			pos = ClassifyPointToSegment(box.min(_Z_), box.max(_Z_), p.z());
 			if (pos == _PS_OUT_START_ || pos == _PS_OUT_END_) {
 				return false;
 			}

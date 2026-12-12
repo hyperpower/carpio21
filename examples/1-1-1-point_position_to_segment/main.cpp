@@ -12,7 +12,7 @@ typedef GGnuplotActor_<double, 2> GA;
 
 
 std::string a_case(const Point& p1, const Point& p2, const Point& p3){
-	auto res     = OnWhichSide7(p1, p2, p3);
+	auto res     = ClassifyPointToSegment(p1, p2, p3);
 	auto str_res = ToString(res);
 
 	Seg  seg(p1, p2);

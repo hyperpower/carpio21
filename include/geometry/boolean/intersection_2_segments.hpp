@@ -1,7 +1,7 @@
 #ifndef _INTERSECTION_2_SEGMENTS_HPP_
 #define _INTERSECTION_2_SEGMENTS_HPP_
 
-#include "geometry/objects/basic/point.hpp"
+#include "geometry/objects/basic/segment.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -12,16 +12,13 @@
 
 namespace carpio {
 
-enum class SegmentPosition { Start, Interior, End, Degenerate };
-
-
 /** @brief A single intersection in the interior of both segments. */
 struct SegmentCrossing {};
 
 /** @brief An existing input endpoint shared by both segments. */
 struct SegmentEndpointHit {
-    SegmentPosition onP;
-    SegmentPosition onQ;
+    PointToSegmentPosition onP = _PS_ON_START_;
+    PointToSegmentPosition onQ = _PS_ON_START_;
 };
 
 /** @brief A single intersection at an input endpoint. */
@@ -36,19 +33,19 @@ struct SegmentOverlap {
     SegmentEndpointHit last;
 };
 
-using SegmentIntersection2 = std::variant<
+using SegmentIntersection = std::variant<
     std::monostate, SegmentCrossing, SegmentPointContact, SegmentOverlap>;
 
 /** @brief Describes the intersection classification and its stored data. */
-inline std::string ToString(const SegmentIntersection2& intersection) {
-    const auto positionName = [](SegmentPosition position) {
+inline std::string ToString(const SegmentIntersection& intersection) {
+    const auto positionName = [](PointToSegmentPosition position) {
         switch (position) {
-            case SegmentPosition::Start:      return "Start";
-            case SegmentPosition::Interior:   return "Interior";
-            case SegmentPosition::End:        return "End";
-            case SegmentPosition::Degenerate: return "Degenerate";
+            case _PS_ON_START_:   return "Start";
+            case _PS_IN_:         return "Interior";
+            case _PS_ON_END_:     return "End";
+            case _PS_DEGENERATE_: return "Degenerate";
+            default:              return "Unknown";
         }
-        return "Unknown";
     };
     const auto describeHit = [&](const SegmentEndpointHit& hit) {
         return std::string{"{onP="} + positionName(hit.onP)
@@ -71,7 +68,7 @@ inline std::string ToString(const SegmentIntersection2& intersection) {
 }
 
 template<class TYPE>
-struct EvaluatedSegmentHit2 {
+struct EvaluatedSegmentHit {
     Point_<TYPE, 2> point;
     long double alpha;
     long double beta;
@@ -80,32 +77,33 @@ struct EvaluatedSegmentHit2 {
 namespace detail {
 
 template<class Point>
-SegmentPosition PositionOnSegment(const Point& a, const Point& b, const Point& hit) {
-    if (a   == b) return SegmentPosition::Degenerate;
-    if (hit == a) return SegmentPosition::Start;
-    if (hit == b) return SegmentPosition::End;
-    return SegmentPosition::Interior;
-}
-
-template<class Point>
 SegmentEndpointHit MakeSegmentEndpointHit(const Point& p1, const Point& p2,
                                           const Point& q1, const Point& q2,
                                           const Point& point) {
-    return {PositionOnSegment(p1, p2, point), PositionOnSegment(q1, q2, point)};
+    return {ClassifyPointOnSegment(p1, p2, point), ClassifyPointOnSegment(q1, q2, point)};
 }
 
+// Parameter on the supporting line of a nondegenerate segment.
 template<class Point>
-long double EndpointParameter(const Point& a, const Point& b, const Point& hit,
-                              SegmentPosition position) {
-    if (position != SegmentPosition::Interior) {
-        return position == SegmentPosition::End ? 1.L : 0.L;
-    }
+long double CollinearParameter(const Point& a, const Point& b, const Point& hit) {
     const auto dx = static_cast<long double>(b.x()) - a.x();
     const auto dy = static_cast<long double>(b.y()) - a.y();
     if (std::abs(dx) >= std::abs(dy)) {
         return (static_cast<long double>(hit.x()) - a.x()) / dx;
     }
     return (static_cast<long double>(hit.y()) - a.y()) / dy;
+}
+
+template<class Point>
+long double EndpointParameter(const Point& a, const Point& b, const Point& hit,
+                              PointToSegmentPosition position) {
+    switch (position) {
+        case _PS_ON_START_:
+        case _PS_DEGENERATE_: return 0.L;
+        case _PS_ON_END_: return 1.L;
+        case _PS_IN_: return CollinearParameter(a, b, hit);
+        default: throw std::invalid_argument("The hit must lie on the segment");
+    }
 }
 
 template<class Point>
@@ -161,7 +159,7 @@ bool SegmentBoundsOverlap2(
  * The result stores positions on both segments without borrowing input storage.
  */
 template<class TYPE>
-SegmentIntersection2 ClassifySegmentIntersection2(
+SegmentIntersection ClassifySegmentIntersection(
         const Point_<TYPE, 2>& p1, const Point_<TYPE, 2>& p2,
         const Point_<TYPE, 2>& q1, const Point_<TYPE, 2>& q2) {
     static_assert(std::is_floating_point_v<TYPE>, "Segment coordinates must be floating-point");
@@ -169,28 +167,26 @@ SegmentIntersection2 ClassifySegmentIntersection2(
         return std::monostate{};
     }
 
-    using Point = Point_<TYPE, 2>;
-    using WidePoint = Point_<long double, 2>;
     const auto [pLow, pHigh] = std::minmax(p1, p2, IsLess<TYPE, 2>);
     const auto [qLow, qHigh] = std::minmax(q1, q2, IsLess<TYPE, 2>);
 
     if (p1 == p2) {
-        if (IsBetween(p1, qLow, qHigh, _cc_) && Orient(WidePoint(q1), WidePoint(q2), WidePoint(p1)) == 0) {
+        if (IsBetween(p1, qLow, qHigh, _cc_) && Orient(q1, q2, p1) == 0) {
             return SegmentPointContact{detail::MakeSegmentEndpointHit(p1, p2, q1, q2, p1), false};
         }
         return std::monostate{};
     }
     if (q1 == q2) {
-        if (IsBetween(q1, pLow, pHigh, _cc_) && Orient(WidePoint(p1), WidePoint(p2), WidePoint(q1)) == 0) {
+        if (IsBetween(q1, pLow, pHigh, _cc_) && Orient(p1, p2, q1) == 0) {
             return SegmentPointContact{detail::MakeSegmentEndpointHit(p1, p2, q1, q2, q1), false};
         }
         return std::monostate{};
     }
 
-    const auto qStartSide = Orient(WidePoint(p1), WidePoint(p2), WidePoint(q1));
-    const auto qEndSide   = Orient(WidePoint(p1), WidePoint(p2), WidePoint(q2));
-    const auto pStartSide = Orient(WidePoint(q1), WidePoint(q2), WidePoint(p1));
-    const auto pEndSide   = Orient(WidePoint(q1), WidePoint(q2), WidePoint(p2));
+    const auto qStartSide = Orient(p1, p2, q1);
+    const auto qEndSide   = Orient(p1, p2, q2);
+    const auto pStartSide = Orient(q1, q2, p1);
+    const auto pEndSide   = Orient(q1, q2, p2);
     if (qStartSide == 0 && qEndSide == 0 && pStartSide == 0 && pEndSide == 0) {
         const auto& first = std::max(pLow, qLow, IsLess<TYPE, 2>);
         const auto& last = std::min(pHigh, qHigh, IsLess<TYPE, 2>);
@@ -207,7 +203,7 @@ SegmentIntersection2 ClassifySegmentIntersection2(
         return overlap;
     }
 
-    const auto opposite = [](long double a, long double b) {
+    const auto opposite = [](auto a, auto b) {
         return (a < 0 && b > 0) || (a > 0 && b < 0);
     };
     if (opposite(qStartSide, qEndSide) && opposite(pStartSide, pEndSide)) {
@@ -234,23 +230,23 @@ SegmentIntersection2 ClassifySegmentIntersection2(
  * supplies its start point and uses parameter zero.
  */
 template<class TYPE>
-EvaluatedSegmentHit2<TYPE> EvaluateSegmentIntersection2(
+EvaluatedSegmentHit<TYPE> EvaluateSegmentIntersection(
         const SegmentEndpointHit& hit,
         const Point_<TYPE, 2>& p1, const Point_<TYPE, 2>& p2,
         const Point_<TYPE, 2>& q1, const Point_<TYPE, 2>& q2) {
-    if (hit.onP == SegmentPosition::Interior && hit.onQ == SegmentPosition::Interior) {
+    if (hit.onP == _PS_IN_ && hit.onQ == _PS_IN_) {
         throw std::invalid_argument("An endpoint hit must identify an input endpoint");
     }
-    const auto& point = hit.onP == SegmentPosition::Interior
-        ? (hit.onQ == SegmentPosition::End ? q2 : q1)
-        : (hit.onP == SegmentPosition::End ? p2 : p1);
+    const auto& point = hit.onP == _PS_IN_
+        ? (hit.onQ == _PS_ON_END_ ? q2 : q1)
+        : (hit.onP == _PS_ON_END_ ? p2 : p1);
     return {point, detail::EndpointParameter(p1, p2, point, hit.onP),
                    detail::EndpointParameter(q1, q2, point, hit.onQ)};
 }
 
 /** @brief Computes a proper crossing using the original ordered inputs. */
 template<class TYPE>
-EvaluatedSegmentHit2<TYPE> EvaluateSegmentIntersection2(
+EvaluatedSegmentHit<TYPE> EvaluateSegmentIntersection(
         SegmentCrossing,
         const Point_<TYPE, 2>& p1, const Point_<TYPE, 2>& p2,
         const Point_<TYPE, 2>& q1, const Point_<TYPE, 2>& q2) {
@@ -275,18 +271,18 @@ EvaluatedSegmentHit2<TYPE> EvaluateSegmentIntersection2(
  * An overlap returns its first endpoint in the direction of P.
  */
 template<class TYPE>
-EvaluatedSegmentHit2<TYPE> EvaluateSegmentIntersection2(
-        const SegmentIntersection2& result,
+EvaluatedSegmentHit<TYPE> EvaluateSegmentIntersection(
+        const SegmentIntersection& result,
         const Point_<TYPE, 2>& p1, const Point_<TYPE, 2>& p2,
         const Point_<TYPE, 2>& q1, const Point_<TYPE, 2>& q2) {
     if (const auto* crossing = std::get_if<SegmentCrossing>(&result)) {
-        return EvaluateSegmentIntersection2(*crossing, p1, p2, q1, q2);
+        return EvaluateSegmentIntersection(*crossing, p1, p2, q1, q2);
     }
     if (const auto* contact = std::get_if<SegmentPointContact>(&result)) {
-        return EvaluateSegmentIntersection2(contact->hit, p1, p2, q1, q2);
+        return EvaluateSegmentIntersection(contact->hit, p1, p2, q1, q2);
     }
     if (const auto* overlap = std::get_if<SegmentOverlap>(&result)) {
-        return EvaluateSegmentIntersection2(overlap->first, p1, p2, q1, q2);
+        return EvaluateSegmentIntersection(overlap->first, p1, p2, q1, q2);
     }
     return {Point_<TYPE, 2>(TYPE(0), TYPE(0)), 0.L, 0.L};
 }

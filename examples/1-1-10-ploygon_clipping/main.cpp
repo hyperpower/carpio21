@@ -1,3 +1,4 @@
+#include <array>
 #include <cstddef>
 #include <filesystem>
 #include <iomanip>
@@ -19,8 +20,17 @@ using Point = Point_<double, 2>;
 using Rings = std::vector<Clipping_<double>::Polygon>;
 
 struct ExampleClipping : Clipping_<double> {
+    using Clipping_<double>::Candidates;
     using Clipping_<double>::computeIntersections;
+    using Clipping_<double>::labelIntersections;
+    using Clipping_<double>::markEntries;
 };
+
+// Label positions for the shared points in clip-ring traversal order.
+const std::array<Point, 9> intersection_label_positions{{
+    {0.55, 1.85},  {1.60, 4.35}, {6.85, 6.65}, {11.26, 6.52}, {12.43, 4.28},
+    {12.43, 1.20}, {12.40, -1.0}, {5.25, -0.57}, {2.74, -0.48},
+}};
 
 Rings MakeInputRings(std::initializer_list<Point> vertices) {
     Rings rings(1);
@@ -88,6 +98,111 @@ void ComputeIntersectionsWithPlots(Rings& polygon_p, Rings& polygon_q) {
             }
             gnu.cmd("unset output");
         });
+}
+
+void PlotLabelIntersections(Rings& polygon_p,
+                            const Clipping_<double>::Components& first,
+                            const Clipping_<double>::Components& second) {
+    ExampleClipping::labelIntersections(polygon_p);
+
+    constexpr std::array label_names{"NONE", "C", "B", "LEFT_ON", "RIGHT_ON",
+                                     "ON_ON", "ON_LEFT", "ON_RIGHT", "DC", "DB"};
+    Gnuplot gnu;
+    SetInputPolygonPlot(gnu, "./fig/intersection_labels");
+    int tag = 1;
+    for (const auto& ring : first)  tag += static_cast<int>(ring.size());
+    for (const auto& ring : second) tag += static_cast<int>(ring.size());
+    const std::string legend_style = "left front noenhanced textcolor rgb '#444444'";
+    gnu.set_label(tag++, "B  = Bouncing", -1.5, -2.55, legend_style);
+    gnu.set_label(tag++, "C  = Crossing", 6.1,  -2.55, legend_style);
+    gnu.set_label(tag++, "DB = Delayed bouncing", -1.5, -3.20, legend_style);
+    gnu.set_label(tag++, "DC = Delayed crossing",  6.1, -3.20, legend_style);
+
+    const auto marker = "front point pt " + std::to_string(Gnuplot::point_type("cross"))
+                      + " ps 1.5 lw 2 lc rgb '#D62728'";
+    std::size_t index = 0;
+    for (const auto& ring : polygon_p) {
+        for (const auto* vertex : ring.vertices(IteratorType::INTERSECTION)) {
+            const auto& p = vertex->p;
+            const auto& anchor = intersection_label_positions.at(index++);
+            const std::string alignment = anchor.x() < p.x() ? "right" : "left";
+            gnu.set_label(tag++, "", p.x(), p.y(), marker);
+            gnu.set_label(tag++, label_names.at(vertex->label), anchor.x(), anchor.y(),
+                          alignment + " front noenhanced textcolor rgb '#444444'");
+        }
+    }
+    PlotClippingPolygons(gnu, first, second, 0.55);
+    gnu.cmd("unset output");
+}
+
+void PlotMarkEntriesExits(Rings& polygon_p, Rings& polygon_q,
+                          const Clipping_<double>::Components& first,
+                          const Clipping_<double>::Components& second) {
+    const auto first_candidates  = ExampleClipping::markEntries(polygon_p, polygon_q, false);
+    const auto second_candidates = ExampleClipping::markEntries(polygon_q, polygon_p, false);
+
+    const auto plot = [&](const std::string& filename, char polygon,
+                          const ExampleClipping::Candidates& candidates,
+                          const std::string& candidate_name) {
+        Gnuplot gnu;
+        SetInputPolygonPlot(gnu, filename);
+        int tag = 1;
+        for (const auto& ring : first)  tag += static_cast<int>(ring.size());
+        for (const auto& ring : second) tag += static_cast<int>(ring.size());
+
+        const std::string legend_style = "left front noenhanced textcolor rgb '#444444'";
+        gnu.set_label(tag++, "E = Entry", 0.0, -1.75, legend_style);
+        gnu.set_label(tag++, "X = Exit",  0.0, -2.40, legend_style);
+        gnu.set_label(tag++, "N = Neither", 0.0, -3.05, legend_style);
+        const bool empty = candidates.split.empty() && candidates.crossing.empty();
+        gnu.set_label(tag++, candidate_name + (empty ? ": empty" : ": S = Split, C = Crossing"),
+                      3.85, -2.20, legend_style);
+
+        constexpr std::array status_names{"X", "E", "N"};
+        const auto marker = "front point pt " + std::to_string(Gnuplot::point_type("cross"))
+                          + " ps 1.5 lw 2 lc rgb '#D62728'";
+        std::size_t index = 0;
+        for (const auto& ring : polygon_p) {
+            for (auto shared : ring.vertices(IteratorType::INTERSECTION)) {
+                const auto vertex = polygon == 'P' ? shared : shared->neighbour;
+                const auto& p = vertex->p;
+                const auto& anchor = intersection_label_positions.at(index++);
+                const std::string alignment = anchor.x() < p.x() ? "right" : "left";
+                std::string label = status_names.at(vertex->enex);
+                if (candidates.split.contains(vertex)) label += " / S";
+                if (candidates.crossing.contains(vertex)) label += " / C";
+                gnu.set_label(tag++, "", p.x(), p.y(), marker);
+                gnu.set_label(tag++, label, anchor.x(), anchor.y(),
+                              alignment + " front noenhanced textcolor rgb '#444444'");
+            }
+        }
+        PlotClippingPolygons(gnu, first, second, 0.55);
+        gnu.cmd("unset output");
+    };
+    plot("./fig/intersection_entries_p", 'P', first_candidates, "firstCandidates");
+    plot("./fig/intersection_entries_q", 'Q', second_candidates, "secondCandidates");
+}
+
+void PlotTracedBoundaries(const Clipping_<double>::Components& first,
+                          const Clipping_<double>::Components& second) {
+    const Clipping_<double> clipping(first, second);
+    const auto plot = [&](BoolOp operation, const std::string& filename) {
+        Gnuplot gnu;
+        SetInputPolygonPlot(gnu, filename);
+        for (const auto& ring : clipping.output(operation)) {
+            auto previous = ring.back();
+            for (const auto& point : ring) {
+                gnu.cmd("set arrow from " + ToString(previous.x(), previous.y(), ",")
+                        + " to " + ToString(point.x(), point.y(), ",")
+                        + " nohead front lw 7 lc rgb '#FFBA08'");
+                previous = point;
+            }
+        }
+        PlotClippingPolygons(gnu, first, second, 0.55);
+        gnu.cmd("unset output");
+    };
+    plot(BoolOp::Intersection, "./fig/tracing_intersection");
+    plot(BoolOp::Union, "./fig/tracing_union");
 }
 
 void PlotClippingNodeCardGuide() {
@@ -186,13 +301,16 @@ int main() {
         {12, 6}, {3, 6}, {1, 2}, {4, -1}, {8, 3}, {12, -1},
     });
 
-    std::filesystem::create_directories("fig");
-
     PlotInputPolygons(polygon_p, polygon_q);
     PlotClippingNodeCardGuide();
     PlotClippingNodesDiagram("./fig/clipping_nodes_input", polygon_p, polygon_q);
+    const auto first = detail::ToClippingComponents(polygon_p);
+    const auto second = detail::ToClippingComponents(polygon_q);
     ComputeIntersectionsWithPlots(polygon_p, polygon_q);
     PlotClippingNodesDiagram("./fig/clipping_nodes", polygon_p, polygon_q);
+    PlotLabelIntersections(polygon_p, first, second);
+    PlotMarkEntriesExits(polygon_p, polygon_q, first, second);
+    PlotTracedBoundaries(first, second);
 
     PlotEdgeIntersectionExamples();
     PlotIntersectionVertexExamples();

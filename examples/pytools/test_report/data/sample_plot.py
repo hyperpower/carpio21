@@ -5,8 +5,6 @@ from pathlib import Path
 
 import plotly.graph_objects as go
 
-from plotly_predefine import apply_plotly_defaults
-
 
 with Path(__file__).with_name("samples.csv").open(encoding="utf-8", newline="") as stream:
     samples = list(csv.DictReader(stream))
@@ -24,4 +22,3 @@ fig.update_layout(
     yaxis_title="Sample f(x)",
     height=340,
 )
-apply_plotly_defaults(fig)

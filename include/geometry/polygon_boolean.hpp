@@ -979,10 +979,10 @@ protected:
 
             // Step 1 clip is angle is acute or obtuse
             int type = 0;
-            auto tri = OnWhichSide3(pc->point, p->point, nc->point);
+            auto tri = OrientSign(pc->point, p->point, nc->point);
             if (tri == _POSITIVE_ ) { // Straight line or acute angle
-                auto os1 = OnWhichSide3(pc->point, p->point, po->point);
-                auto os2 = OnWhichSide3( p->point, nc->point, po->point);
+                auto os1 = OrientSign(pc->point, p->point, po->point);
+                auto os2 = OrientSign( p->point, nc->point, po->point);
                 if( os1 == _POSITIVE_
                         && os2 == _POSITIVE_) {
                     type += 10;    //object start is inside
@@ -993,8 +993,8 @@ protected:
                     type += 30;    // object start is outside
                 }
                 // ----- end point ---
-                auto oe1 = OnWhichSide3(pc->point, p->point, no->point);
-                auto oe2 = OnWhichSide3(p->point, nc->point, no->point);
+                auto oe1 = OrientSign(pc->point, p->point, no->point);
+                auto oe2 = OrientSign(p->point, nc->point, no->point);
                 if (oe1 == _POSITIVE_ && oe2 == _POSITIVE_) {
                     type += 1;    //object end is inside
                 } else if ((oe1 == _ZERO_ && oe2 == _POSITIVE_)
@@ -1004,7 +1004,7 @@ protected:
                     type += 3;   // object end is outside
                 }
             } else if( tri == _ZERO_) {
-                auto os1 = OnWhichSide3(pc->point, p->point, po->point);
+                auto os1 = OrientSign(pc->point, p->point, po->point);
                 if (os1 == _POSITIVE_) {
                     type += 10;   //object start is inside
                 } else if (os1 == _ZERO_) {
@@ -1012,7 +1012,7 @@ protected:
                 } else {
                     type += 30;    // object start is outside
                 }
-                auto oe1 = OnWhichSide3(pc->point, p->point, no->point);
+                auto oe1 = OrientSign(pc->point, p->point, no->point);
                 if (oe1 == _POSITIVE_) {
                     type += 1;    //object end is inside
                 } else if (oe1 == _ZERO_) {
@@ -1021,8 +1021,8 @@ protected:
                     type += 3;   // object end is outside
                 }
             } else { // clip is obtuse angle
-                auto os1 = OnWhichSide3(pc->point, p->point, po->point);
-                auto os2 = OnWhichSide3(p->point, nc->point, po->point);
+                auto os1 = OrientSign(pc->point, p->point, po->point);
+                auto os2 = OrientSign(p->point, nc->point, po->point);
                 if (os1 == _NEGATIVE_ && os2 == _NEGATIVE_) {
                     type += 30;   //object start is outside
                 } else if ((os1 == _ZERO_ && os2 == _NEGATIVE_)
@@ -1032,8 +1032,8 @@ protected:
                     type += 10;  // object start is inside
                 }
                 //
-                auto oe1 = OnWhichSide3(pc->point, p->point, no->point);
-                auto oe2 = OnWhichSide3(p->point, nc->point, no->point);
+                auto oe1 = OrientSign(pc->point, p->point, no->point);
+                auto oe2 = OrientSign(p->point, nc->point, no->point);
                 if (oe1 == _NEGATIVE_ && oe2 == _NEGATIVE_) {
                     type += 3;    //object end is outside
                 } else if ((oe1 == _ZERO_ && oe2 == _NEGATIVE_)

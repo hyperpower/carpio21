@@ -2,6 +2,7 @@
 #define _CLIPPING_HPP_
 
 #include "geometry/boolean/boolean_base.hpp"
+#include "geometry/boolean/intersection_2_segments.hpp"
 #include "clipping_define.hpp"
 #include "clipping_polygon.hpp"
 
@@ -13,6 +14,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace carpio {
@@ -59,43 +61,44 @@ struct ClippingSegmentIntersection {
 template<class TYPE>
 ClippingSegmentIntersection IntersectClippingSegments(
         const Point_<TYPE, 2>& p1, const Point_<TYPE, 2>& p2,
-        const Point_<TYPE, 2>& q1, const Point_<TYPE, 2>& q2,
-        long double tolerance = 1e-9L) {
+        const Point_<TYPE, 2>& q1, const Point_<TYPE, 2>& q2) {
     using Kind = IntersectionType;
-    using Vector = Point_<long double, 2>;
-    const Vector p(p1), q(q1);
-    const Vector dp = Vector(p2) - p;
-    const Vector dq = Vector(q2) - q;
-    const Vector delta = q - p;
-    const auto interior = [tolerance](long double t) {
-        return t > tolerance && t < 1 - tolerance;
-    };
-    const auto atStart = [tolerance](long double t) {
-        return std::abs(t) <= tolerance;
-    };
-    const auto pLength = Dot(dp, dp);
-    const auto qLength = Dot(dq, dq);
-    if (pLength == 0 || qLength == 0) {
-        return {};
+    const auto result = ClassifySegmentIntersection(p1, p2, q1, q2);
+    if (std::holds_alternative<std::monostate>(result)) return {};
+
+    if (const auto* crossing = std::get_if<SegmentCrossing>(&result)) {
+        const auto hit = EvaluateSegmentIntersection(*crossing, p1, p2, q1, q2);
+        return {Kind::X_INTERSECTION, hit.alpha, hit.beta};
     }
-    const auto denominator = Cross(dp, dq);
-    if (std::abs(denominator) > tolerance) {
-        const auto alpha = Cross(delta, dq) / denominator;
-        const auto beta = Cross(delta, dp) / denominator;
-        if (interior(alpha) && interior(beta)) return {Kind::X_INTERSECTION, alpha, beta};
-        if (interior(alpha) && atStart(beta)) return {Kind::T_INTERSECTION_P, alpha, beta};
-        if (atStart(alpha) && interior(beta)) return {Kind::T_INTERSECTION_Q, alpha, beta};
-        if (atStart(alpha) && atStart(beta)) return {Kind::V_INTERSECTION, alpha, beta};
-    } else if (std::abs(Cross(delta, dp)) <= tolerance
-               && std::abs(Cross(delta, dq)) <= tolerance) {
-        const auto alpha = Dot(delta, dp) / pLength;
-        const auto beta = -Dot(delta, dq) / qLength;
-        if (interior(alpha) && interior(beta)) return {Kind::X_OVERLAP, alpha, beta};
-        if (interior(alpha)) return {Kind::T_OVERLAP_P, alpha, beta};
-        if (interior(beta)) return {Kind::T_OVERLAP_Q, alpha, beta};
-        if (atStart(alpha) && atStart(beta)) return {Kind::V_OVERLAP, alpha, beta};
+    if (const auto* contact = std::get_if<SegmentPointContact>(&result)) {
+        const auto [onP, onQ] = contact->hit;
+        if (onP == _PS_ON_START_ && onQ == _PS_ON_START_) {
+            return {contact->collinear ? Kind::V_OVERLAP : Kind::V_INTERSECTION};
+        }
+        const bool insertP = onP == _PS_IN_ && onQ == _PS_ON_START_;
+        const bool insertQ = onQ == _PS_IN_ && onP == _PS_ON_START_;
+        if (!insertP && !insertQ) return {};
+        const auto hit = EvaluateSegmentIntersection(contact->hit, p1, p2, q1, q2);
+        return {insertP ? Kind::T_INTERSECTION_P : Kind::T_INTERSECTION_Q,
+                hit.alpha, hit.beta};
     }
-    return {};
+
+    // Each start inside the opposite edge contributes a separate insertion.
+    const auto& overlap = std::get<SegmentOverlap>(result);
+    bool insertP = false;
+    bool insertQ = false;
+    for (const auto& [onP, onQ] : {overlap.first, overlap.last}) {
+        if (onP == _PS_ON_START_ && onQ == _PS_ON_START_) return {Kind::V_OVERLAP};
+        if (onP == _PS_IN_ && onQ == _PS_ON_START_) insertP = true;
+        if (onQ == _PS_IN_ && onP == _PS_ON_START_) insertQ = true;
+    }
+    if (!insertP && !insertQ) return {};
+
+    // These parameters refer to different points, possibly outside the overlap.
+    const auto alpha = detail::CollinearParameter(p1, p2, q1);
+    const auto beta = detail::CollinearParameter(q1, q2, p1);
+    if (insertP && insertQ) return {Kind::X_OVERLAP, alpha, beta};
+    return {insertP ? Kind::T_OVERLAP_P : Kind::T_OVERLAP_Q, alpha, beta};
 }
 
 /**
@@ -117,7 +120,6 @@ protected:
     using pNode = typename Polygon::pNode;
     using Rings = std::vector<Polygon>;
     using WidePoint = Point_<long double, 2>;
-    static constexpr long double tolerance = 1e-9L;
 
     Components _first;
     Components _second;
@@ -130,7 +132,9 @@ public:
         : _first(std::move(first)), _second(std::move(second)) {
     }
 
-    Components output(BoolOp operation = BoolOp::Intersection) const {
+    /// The tolerance applies only to removing nearly collinear output vertices.
+    Components output(BoolOp operation = BoolOp::Intersection,
+                      long double tolerance = 1e-9L) const {
         if (operation != BoolOp::Intersection && operation != BoolOp::Union) {
             throw std::invalid_argument("Clipping supports intersection and union");
         }
@@ -140,13 +144,13 @@ public:
         Components result;
         computeIntersections(first, second);
         labelIntersections(first);
-        selectUncrossed(first, second, unite, result);
+        selectUncrossed(first, second, unite, result, tolerance);
         auto firstCandidates  = markEntries(first, second, unite);
         auto secondCandidates = markEntries(second, first, unite);
         resolveCandidates(firstCandidates, secondCandidates, unite);
-        selectUnswitched(first, second, unite, result);
-        selectUnswitched(second, first, unite, result);
-        trace(first, second, unite, result);
+        selectUnswitched(first, second, unite, result, tolerance);
+        selectUnswitched(second, first, unite, result, tolerance);
+        trace(first, second, unite, result, tolerance);
         return result;
     }
 
@@ -218,35 +222,13 @@ protected:
             onIntersection(p, q);
         };
         using Kind = IntersectionType;
-        #ifdef DEBUG_TRACE
-        std::cout << "Computing intersections..." << std::endl;
-        int PRingIndex = 0;
-        int QRingIndex = 0;
-        int PEdgeIndex = 0;
-        int QEdgeIndex = 0;
-        #endif
         for (auto& p : first) {
-            #ifdef DEBUG_TRACE
-            std::cout << "  Ring P" << PRingIndex++ << std::endl;
-            PEdgeIndex = 0;
-            #endif
             for (auto edgeP : p.edges(SOURCE)) {
-                #ifdef DEBUG_TRACE
-                std::cout << "    Edge P" << PEdgeIndex++ << std::endl;
-                QRingIndex = 0;
-                #endif
                 for (auto& q : second) {
-                    #ifdef DEBUG_TRACE
-                    std::cout << "  Ring Q" << QRingIndex++ << std::endl;
-                    QEdgeIndex = 0;
-                    #endif
                     for (auto edgeQ : q.edges(SOURCE)) {
-                        #ifdef DEBUG_TRACE
-                        std::cout << "    Edge Q" << QEdgeIndex++ << std::endl;
-                        #endif
                         const auto hit = IntersectClippingSegments(
                             edgeP.one->p, edgeP.two->p,
-                            edgeQ.one->p, edgeQ.two->p, tolerance);
+                            edgeQ.one->p, edgeQ.two->p);
                         onEdgePair(std::as_const(edgeP), std::as_const(edgeQ), hit);
                         const auto alpha = static_cast<double>(hit.alpha);
                         const auto beta  = static_cast<double>(hit.beta);
@@ -282,19 +264,15 @@ protected:
         }
     }
 
-    static long double area(const Point& a, const Point& b, const Point& c) {
-        return OrientSimple2D(WidePoint(a), WidePoint(b), WidePoint(c));
-    }
-
     static Side relativeSide(pNode other, pNode current) {
         const auto before = current->prev;
         const auto after  = current->next;
         if (before->neighbour == other) return Side::Previous;
         if (after->neighbour  == other) return Side::Next;
 
-        const auto incoming = area(other->p, before->p, current->p);
-        const auto outgoing = area(other->p, current->p, after->p);
-        if (area(before->p, current->p, after->p) > 0) {
+        const auto incoming = Orient(other->p, before->p, current->p);
+        const auto outgoing = Orient(other->p, current->p, after->p);
+        if (Orient(before->p, current->p, after->p) > 0) {
             return incoming > 0 && outgoing > 0 ? Side::Left : Side::Right;
         }
         return incoming < 0 && outgoing < 0 ? Side::Right : Side::Left;
@@ -359,7 +337,7 @@ protected:
         return result;
     }
 
-    static void appendRing(const PointChain& boundary, Components& result) {
+    static void appendRing(const PointChain& boundary, Components& result, long double tolerance) {
         std::list<Point> points(boundary.begin(), boundary.end());
         bool changed = true;
         while (changed && points.size() >= 3) {
@@ -369,7 +347,7 @@ protected:
                                                               : std::prev(current);
                 auto after = std::next(current);
                 if (after == points.end()) after = points.begin();
-                if (std::abs(area(*before, *current, *after)) <= tolerance) {
+                if (std::abs(Orient(*before, *current, *after)) <= tolerance) {
                     current = points.erase(current);
                     changed = true;
                     if (points.size() < 3) break;
@@ -384,7 +362,7 @@ protected:
     static void selectUncrossed(const Rings& first, 
                                 const Rings& second, 
                                 bool unite,
-                                Components& result) {
+                                Components& result, long double tolerance) {
         for (const auto& ring : first) {
             if (!ring.noCrossingVertex(unite)) continue; // Skip rings with ordinary or delayed crossings (and bounces for union).
             if (ring.allOnOn()) { 
@@ -400,21 +378,21 @@ protected:
                     if (matches) {
                         if (inside(ring.root()->p, first, &ring)
                             == inside(other.root()->p, second, &other)) {
-                            appendRing(ring.polygon(), result);
+                            appendRing(ring.polygon(), result, tolerance);
                         }
                         break;
                     }
                 }
             } else if (const auto point = ring.getNonIntersectionPoint();
                        point && inside(*point, second) != unite) {
-                appendRing(ring.polygon(), result);
+                appendRing(ring.polygon(), result, tolerance);
             }
         }
         for (const auto& ring : second) {
             if (!ring.noCrossingVertex(unite) || ring.allOnOn()) continue;
             if (const auto point = ring.getNonIntersectionPoint();
                 point && inside(*point, first) != unite) {
-                appendRing(ring.polygon(), result);
+                appendRing(ring.polygon(), result, tolerance);
             }
         }
     }
@@ -422,13 +400,13 @@ protected:
     static void selectUnswitched(const Rings& rings, 
                                  const Rings& other,
                                  bool unite,
-                                 Components& result) {
+                                 Components& result, long double tolerance) {
         for (const auto& ring : rings) {
             const auto crossing = ring.vertices(CROSSING_INTERSECTION);
             if (ring.noCrossingVertex(unite) || crossing.begin() != crossing.end()) continue;
             if (const auto point = ring.getNonIntersectionPoint();
                 point && inside(*point, other) != unite) {
-                appendRing(ring.polygon(), result);
+                appendRing(ring.polygon(), result, tolerance);
             }
         }
     }
@@ -478,10 +456,10 @@ protected:
         for (const auto& [p, ringP] : first.split) {
             const auto q = p->neighbour;
             const auto partner = second.split.find(q);
-            if (partner == second.split.end()) continue;
+            if (partner == second.split.end()) continue; // No partner for this q, so leave the bouncing vertex as-is.
 
-            const auto turnP = area(p->prev->p, p->p, p->next->p);
-            const auto turnQ = area(q->prev->p, q->p, q->next->p);
+            const auto turnP = Orient(p->prev->p, p->p, p->next->p);
+            const auto turnQ = Orient(q->prev->p, q->p, q->next->p);
             const auto newP = ringP->insertVertex(p->p, Edge(p, p->next), -1.0);
             const auto newQ = partner->second->insertVertex(q->p, Edge(q, q->next), -1.0);
             if (turnP * turnQ > 0) {
@@ -501,9 +479,10 @@ protected:
         }
     }
 
-    static void trace(const Rings& first, const Rings& second, bool unite, Components& result) {
+    static void trace(const Rings& first, const Rings& second, bool unite,
+                      Components& result, long double tolerance) {
         std::size_t limit = 0;
-        for (const auto& ring : first) limit += ring.size();
+        for (const auto& ring : first) limit  += ring.size();
         for (const auto& ring : second) limit += ring.size();
 
         std::unordered_set<pNode> visited;
@@ -532,7 +511,7 @@ protected:
                         if (!current) throw std::logic_error("Missing paired clipping vertex");
                     }
                 } while (current != start);
-                appendRing(boundary, result);
+                appendRing(boundary, result, tolerance);
             }
         }
     }

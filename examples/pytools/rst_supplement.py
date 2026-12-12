@@ -92,7 +92,8 @@ Run time information
 
 .. csv-table:: Summary of Running Time.
     :header: "Step", "Wall Time"
-    :widths: 20, 40
+    :widths: 30, 40
+    :class: report-table
 
 """
 
@@ -145,6 +146,7 @@ Syetem Enviroment Information
 .. csv-table:: System Infomation
    :header: "Item", "Info"
    :widths: 20, 40
+   :class: report-table
 
 """
 

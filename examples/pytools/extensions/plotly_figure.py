@@ -1,6 +1,7 @@
 """Include Plotly HTML fragments or Python-generated plots as numbered figures."""
 
 import runpy
+from math import isfinite
 from pathlib import Path
 
 from docutils import nodes
@@ -8,6 +9,20 @@ from docutils.parsers.rst import directives
 from sphinx.directives.patches import Figure
 from sphinx.errors import SphinxError
 from sphinx.transforms.post_transforms import SphinxPostTransform
+
+
+_INHERIT_PAGE_FONT = """
+const plot = document.getElementById('{plot_id}');
+const fontFamily = getComputedStyle(plot.parentElement).fontFamily;
+return document.fonts.ready.then(() => Plotly.relayout(plot, {'font.family': fontFamily}));
+"""
+
+
+_INHERIT_PAGE_FONT_SIZE = """
+const plot = document.getElementById('{plot_id}');
+const size = parseFloat(getComputedStyle(plot.parentElement).fontSize);
+if (size >= 1) return Plotly.relayout(plot, {'font.size': size});
+"""
 
 
 class PlotlyFigure(Figure):
@@ -73,17 +88,45 @@ class RenderPlotlyFigures(SphinxPostTransform):
 
             self.document.insert(0, nodes.raw("", f"<script>{get_plotlyjs()}</script>", format="html"))
 
-    @staticmethod
-    def render_script(source):
+    def render_script(self, source):
+        import plotly.graph_objects as go
         from plotly.io import to_html
 
         figure = runpy.run_path(str(source)).get("fig")
         if figure is None:
             raise ValueError("The Python file must define a Plotly figure named 'fig'.")
+
+        figure = go.Figure(figure)
+        margin = {"l": 0, "r": 0, "t": 0, "b": 0, "pad": 0}
+        margin.update(figure.layout.margin.to_plotly_json())
+        dragmode = figure.layout.dragmode
+        figure.update_layout(margin=margin, dragmode="pan" if dragmode is None else dragmode)
+
+        theme_options = self.config.html_theme_options
+        post_scripts = []
+        if figure.layout.font.family is None:
+            family = theme_options.get("font_family")
+            if family:
+                figure.layout.font.family = family.strip().removesuffix(";").rstrip()
+            else:
+                post_scripts.append(_INHERIT_PAGE_FONT)
+
+        size = theme_options.get("font_size")
+        if figure.layout.font.size is None and size is not None:
+            css_size = str(size).strip().removesuffix(";").rstrip().lower()
+            try:
+                pixels = float(css_size.removesuffix("px"))
+            except ValueError:
+                post_scripts.append(_INHERIT_PAGE_FONT_SIZE)
+            else:
+                if isfinite(pixels) and pixels >= 1:
+                    figure.layout.font.size = pixels
+
         return to_html(
             figure,
             full_html=False,
             include_plotlyjs=False,
+            post_script=post_scripts or None,
             config={"responsive": True},
         )
 
