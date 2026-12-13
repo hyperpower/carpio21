@@ -7,6 +7,7 @@
 #include "onode_iterator.hpp"
 #include "domain/octree/order/morton.hpp"
 #include <functional>
+#include <ranges>
 
 #include <math.h>
 
@@ -307,6 +308,18 @@ public:
 
     const_iterator cend() const {
         return const_iterator(this, nullptr);
+    }
+
+    auto nodes(ONodeIteratorType type = ONodeIteratorType::ALL,
+               std::optional<St> level = std::nullopt) {
+        return std::ranges::subrange(iterator(this, this, type, level),
+                                     iterator(this, nullptr, type, level));
+    }
+
+    auto nodes(ONodeIteratorType type = ONodeIteratorType::ALL,
+               std::optional<St> level = std::nullopt) const {
+        return std::ranges::subrange(const_iterator(this, this, type, level),
+                                     const_iterator(this, nullptr, type, level));
     }
 
     void for_each(FunNode fun) {

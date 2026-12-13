@@ -19,7 +19,7 @@
 
 using namespace carpio;
 
-void PlotlyLayoutSetup(Plotly_& plotly){
+void PlotlyLayoutSetup(Plotly& plotly){
     plotly.margin(0, 0, 0, 0);
     plotly.layout("width",  660.0);
     plotly.layout("height", 400.0);
@@ -53,7 +53,7 @@ void Uniform3(){
     Point_<Vt, dim> pmax(1, 1, 1);
     spGrid spgrid(new Grid(pmin, {3, 3, 3}, 0.5, 2));
 
-    Plotly_ plotly;
+    Plotly plotly;
     PlotlyLayoutSetup(plotly);
     auto actor = ToPlotlyActorWireFrame(*spgrid);
     actor.update("name", "Grid");
@@ -88,7 +88,7 @@ void NonUniform3(){
     }
     spGrid spgrid(new Grid(pmin, 2, a, a, a));
 
-    Plotly_ plotly;
+    Plotly plotly;
     PlotlyLayoutSetup(plotly);
     plotly.layout("scene_xaxis_range", -0.5, 2.5);
     plotly.layout("scene_yaxis_range", -0.5, 2.5);

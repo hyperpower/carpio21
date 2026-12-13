@@ -8,6 +8,7 @@
 #include "solver_define.hpp"
 
 #include <list>
+#include <utility>
 
 namespace carpio{
 
@@ -43,72 +44,87 @@ public:
     }
 
 protected:
-    int _solve(              //
-            const MatSCR &A, // A  The matrix
-            Arr &x,          // x
-            const Arr& b     // b
-            ) {
-        Vt resid;
-
-        St n = b.size();
-        MatSCR T(A);
-        Arr C(n, 1.0 / _SMALL_);
-        Arr newx(n);
-
-        Vt normb = Nrm2(b);
-        Arr r = b - A * x;
-        //
-        if (normb == 0.0)
-            normb = 1;
-
-        if ((resid = Nrm2(r) / normb) <= this->_tol) {
-            this->_residual = resid;
-            this->_num_iter = 0;
-            return 0;
-        }
-
-        // construct T
-        St M = T.size_i();
-#pragma omp parallel for
-        for (int i = 0; i < M; ++i) {
-            // find D
-            Vt dv;
-            int flag = -1;
-            for (St j = T.row_ptr(i); j < T.row_ptr(i + 1); ++j) {
-                if (T.col_ind(j) == i) {
-                    flag = j;
-                    dv = T.val(j);
-                    T.val(j) = 0;
+    // Each row requires a nonzero diagonal entry.
+    void _build_iteration_matrix(MatSCR& T, Arr& C, const Arr& b) {
+        const auto rows = static_cast<ptrdiff_t>(T.size_i());
+        #pragma omp for schedule(static)
+        for (ptrdiff_t i = 0; i < rows; ++i) {
+            const St row   = static_cast<St>(i);
+            const St begin = T.row_ptr(row);
+            const St end   = T.row_ptr(row + 1);
+            Vt diagonal{};
+            for (St j = begin; j < end; ++j) {
+                if (T.col_ind(j) == row) {
+                    diagonal = T.val(j);
+                    T.val(j) = Vt{};
                     break;
                 }
             }
-            for (St j = T.row_ptr(i); j < T.row_ptr(i + 1); ++j) {
-                if (j == St(flag)) {
-                    C(i) = b(T.col_ind(j)) / dv;
-                } else {
-                    T.val(j) = -T.val(j) / dv;
+            ASSERT(diagonal != Vt{});
+            C[row] = b[row] / diagonal;
+            for (St j = begin; j < end; ++j) {
+                T.val(j) = -T.val(j) / diagonal;
+            }
+        }
+    }
+
+    int _solve(const MatSCR& A, Arr& x, const Arr& b) {
+        const St n = b.size();
+        MatSCR T(A);
+        Arr C(n);
+        Arr buffer(n);
+        Arr r(n);
+        Arr* current = &x;
+        Arr* next = &buffer;
+
+        Vt normb{};
+        Vt resid{};
+        int iterations = 0;
+        bool converged = false;
+
+        #pragma omp parallel
+        {
+            MultiplyAdd(-1, A, *current, 1, b, r);
+            Nrm2(b, normb);
+            Nrm2(r, resid);
+            #pragma omp single
+            {
+                if (normb == Vt{}) {
+                    normb = Vt{1};
+                }
+                resid /= normb;
+                converged = resid <= this->_tol;
+            }
+
+            if (!converged) {
+                _build_iteration_matrix(T, C, b);
+                for (int i = 1; i <= this->_max_iter; ++i) {
+                    MultiplyAdd(1, T, *current, 1, C, *next);
+                    MultiplyAdd(-1, A, *next, 1, b, r);
+                    Nrm2(r, resid);
+
+                    #pragma omp single
+                    {
+                        resid /= normb;
+                        this->_lresid.push_back(resid);
+                        iterations = i;
+                        std::swap(current, next);
+                        converged = resid <= this->_tol;
+                    }
+                    if (converged) {
+                        break;
+                    }
                 }
             }
         }
 
-        for (int i = 1; i <= this->_max_iter; ++i) {
-            //----
-            newx = T * x + C;
-            r = b - A * newx;
-            //----
-            resid = Nrm2(r) / normb;
-            this->_lresid.push_back(resid);
-            if (resid <= this->_tol) {
-                this->_residual = resid;
-                this->_num_iter = i;
-                return 0;
-            }
-            x = newx;
+        // Odd iteration counts leave the latest solution in the buffer.
+        if (current != &x) {
+            x = *current;
         }
-
         this->_residual = resid;
-        this->_num_iter = this->_max_iter;
-        return 1;
+        this->_num_iter = iterations;
+        return converged ? 0 : 1;
     }
 
 

@@ -49,6 +49,9 @@ VT Amax(ST n, const VT* sx, ST incx);
 template<class ST, class VT>
 VT Nrm2(ST n, const VT* x, ST incx);
 
+template<class ST, class VT>
+void Nrm2(ST n, const VT* x, ST incx, VT& result);
+
 template<class VT, class VT2, class ST>
 VT Nrmp(ST n, const VT* x, VT2 p, ST incx);\
 
@@ -59,6 +62,7 @@ VT Dot(ST n, const VT* sx, ST incx, const VT* sy, ST incy);
 // work with ArrayListV
 template<class VT> VT Nrm1(  const ArrayListV_<VT>& ax);
 template<class VT> VT Nrm2(  const ArrayListV_<VT>& arr);
+template<class VT> void Nrm2(const ArrayListV_<VT>& arr, VT& result);
 template<class VT> VT Nrmp(  const ArrayListV_<VT>& arr, float p);
 template<class VT> VT Nrminf(const ArrayListV_<VT>& arr);
 template<class VT> VT Amax(  const ArrayListV_<VT>& arr);
@@ -113,9 +117,10 @@ int Copy(ST n, const VT * src, VT* dst) {
     if (n <= LN) {
         return 1;
     }
-    ST mp1 = m + 1;
+    const auto mp1 = static_cast<ptrdiff_t>(m) + 1;
+    const auto count = static_cast<ptrdiff_t>(n);
 #pragma omp parallel for
-    for (ST i = mp1; i < n; i += LN) {
+    for (ptrdiff_t i = mp1; i < count; i += static_cast<ptrdiff_t>(LN)) {
         dst[i    ] = src[i    ];
         dst[i + 1] = src[i + 1];
         dst[i + 2] = src[i + 2];
@@ -263,35 +268,45 @@ VT Nrmp(         ST  n,    //size of the array, sx.size==sy.size
     return norm;
 }
 
-/**
- * \brief   NRM2 returns the euclidean norm of a vector via the function
- *          name, so that
- *          SNRM2 := sqrt( x'*x ).
- *
- * \param   array
- *
- * \return  int
- */
+// All threads in the team must pass the same input and shared result.
 template<class ST, class VT>
-VT Nrm2(ST n,           //size of the array, sx.size==sy.size
-        const VT* x,    //
-        ST incx) {
-    VT zero = 0.0e+0;
-    VT norm = zero;
-    if (n <= 0 || incx <= 0) {
-        return norm;
-    } else if (n == 1) {
-        norm = std::abs(x[0]);
-    } else {
-#pragma omp parallel for reduction(+:norm)
-        for (int i = 0; i < (n - 1) * incx; i += incx) {
-            if (x[i] != zero) {
-                norm += x[i] * x[i];
-            }
+void Nrm2(ST n, const VT* x, ST incx, VT& result) {
+    if (n <= 1 || incx <= 0) {
+#pragma omp single
+        {
+            result = n == 1 && incx > 0 ? std::abs(x[0]) : VT{};
         }
-        norm = std::sqrt(norm);
+        return;
     }
-    return norm;
+    // MSVC rejects reference parameters in OpenMP reduction clauses.
+    const auto count = static_cast<ptrdiff_t>(n);
+    VT partial{};
+#pragma omp for schedule(static) nowait
+    for (ptrdiff_t i = 0; i < count; ++i) {
+        const auto value = x[i * incx];
+        partial += value * value;
+    }
+#pragma omp single
+    {
+        result = VT{};
+    }
+#pragma omp atomic
+    result += partial;
+#pragma omp barrier
+#pragma omp single
+    {
+        result = std::sqrt(result);
+    }
+}
+
+template<class ST, class VT>
+VT Nrm2(ST n, const VT* x, ST incx) {
+    VT result{};
+#pragma omp parallel shared(result)
+    {
+        Nrm2(n, x, incx, result);
+    }
+    return result;
 }
 
 /**
@@ -355,8 +370,15 @@ VT Nrm1(const ArrayListV_<VT>& arr) {
 
 template<class VT>
 VT Nrm2(const ArrayListV_<VT>& arr){
-    typedef typename ArrayListV_<VT>::size_type St;
-    return Nrm2(arr.size(), arr.data(), St(1));
+    using St = typename ArrayListV_<VT>::size_type;
+    return Nrm2(arr.size(), arr.data(), St{1});
+}
+
+// All threads in the team must pass the same input and shared result.
+template<class VT>
+void Nrm2(const ArrayListV_<VT>& arr, VT& result) {
+    using St = typename ArrayListV_<VT>::size_type;
+    Nrm2(arr.size(), arr.data(), St{1}, result);
 }
 
 template<class VT>

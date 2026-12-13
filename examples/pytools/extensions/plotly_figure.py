@@ -60,6 +60,9 @@ class PlotlyFigure(Figure):
                 self.lineno
             )
             image.replace_self(placeholder)
+            # Sphinx needs a nonempty caption to assign a figure number.
+            if Path(filename).suffix.lower() == ".div" and not self.content:
+                result[0] += nodes.caption("", Path(filename).stem.replace("_", " "))
         return result
 
 
@@ -134,4 +137,4 @@ class RenderPlotlyFigures(SphinxPostTransform):
 def setup(app):
     app.add_directive("plotly-figure", PlotlyFigure)
     app.add_post_transform(RenderPlotlyFigures)
-    return {"version": "1.0", "parallel_read_safe": True, "parallel_write_safe": True}
+    return {"version": "1.1", "parallel_read_safe": True, "parallel_write_safe": True}

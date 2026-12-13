@@ -2,8 +2,88 @@
 #define _DOMAIN_DIRECTION_HPP_
 
 #include "domain/octree/direction_code.hpp"
+#include <array>
+#include <stdexcept>
 
 namespace carpio {
+
+// Each axis can be negative, inactive, or positive. Code zero is the center.
+template<St DIM>
+struct Direction {
+    static_assert(DIM >= 1 && DIM <= 3, "Direction supports dimensions 1 through 3");
+    using Code = DirectionCode;
+
+    std::array<Orientation, DIM> orientations;
+
+    constexpr Direction() : orientations{} {
+        orientations.fill(_C_);
+    }
+
+    constexpr explicit Direction(Orientation x) : Direction() {
+        orientations[_X_] = x;
+    }
+
+    constexpr Direction(Orientation x, Orientation y) requires (DIM >= 2)
+        : Direction(x) {
+        orientations[_Y_] = y;
+    }
+
+    constexpr Direction(Orientation x, Orientation y, Orientation z) requires (DIM == 3)
+        : orientations{x, y, z} {}
+
+    explicit Direction(Code code) {
+        if (code != 0 && !IsValidNeighborDirection<DIM>(code)) {
+            throw std::invalid_argument("Direction code is invalid for this dimension.");
+        }
+        for (auto axis : ArrAxes<DIM>()) {
+            orientations[axis] = ToOrientation(code, axis);
+        }
+    }
+
+    constexpr Orientation orientation(Axes axis) const {
+        return St(axis) < DIM ? orientations[axis] : _C_;
+    }
+
+    constexpr St count() const {
+        St active = 0;
+        for (auto side : orientations) {
+            active += side != _C_;
+        }
+        return active;
+    }
+
+    constexpr bool is_center() const { return count() == 0; }
+    constexpr bool is_face() const { return count() == 1; }
+    constexpr bool is_corner() const { return count() == (DIM == 1 ? 1 : 2); }
+    constexpr bool is_vertex() const { return count() == DIM; }
+
+    constexpr bool is_valid_in_dim(St dim) const {
+        if (dim < 1 || dim > 3) {
+            return false;
+        }
+        for (St i = dim; i < orientations.size(); ++i) {
+            if (orientations[i] != _C_) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    operator Code() const {
+        Code code = 0;
+        for (auto axis : ArrAxes<DIM>()) {
+            const auto side = orientation(axis);
+            if (side != _C_) {
+                code |= ToFaceDirection(side, axis);
+            }
+        }
+        return code;
+    }
+
+    std::string to_string() const {
+        return is_center() ? "C" : ToString(static_cast<Code>(*this));
+    }
+};
 
 struct FaceDirection {
 

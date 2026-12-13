@@ -5,10 +5,122 @@
 #include "domain/octree/io/ognuplot_actor_wire_frame.hpp"
 
 #include <iterator>
+#include <ranges>
 #include <type_traits>
+#include <vector>
 
 using namespace carpio;
 using namespace carpio::octree_test;
+
+namespace {
+using NodeMode = ONodeIteratorType;
+using RootMode = OGridRootIteratorType;
+
+template<class Range, class Node>
+void CheckNodeOrder(Range range, const std::vector<const Node*>& expected) {
+    static_assert(std::ranges::bidirectional_range<Range>);
+    std::vector<const Node*> actual;
+    for (auto& node : range) actual.push_back(&node);
+    ASSERT_EQ(actual, expected);
+    auto it = range.end();
+    for (auto* node : expected | std::views::reverse) {
+        ASSERT_NE(it, range.begin());
+        EXPECT_EQ(&*--it, node);
+    }
+    EXPECT_EQ(it, range.begin());
+}
+
+TEST(ogrid, filters_sparse_subtrees_at_absolute_levels) {
+    NonUniformNode2 root;
+    root.set_child(0, new NonUniformNode2());
+    root.set_child(3, new NonUniformNode2());
+    auto& a = *root.child[0];
+    a.set_child(1, new NonUniformNode2());
+    a.set_child(3, new NonUniformNode2());
+    a.child[1]->set_child(2, new NonUniformNode2());
+    auto* deep = a.child[1]->child[2];
+    using Nodes = std::vector<const NonUniformNode2*>;
+    CheckNodeOrder(root.nodes(), Nodes{&root, &a, a.child[1], deep, a.child[3], root.child[3]});
+    CheckNodeOrder(root.nodes(NodeMode::LEAF), Nodes{deep, a.child[3], root.child[3]});
+    CheckNodeOrder(root.nodes(NodeMode::INTERNAL), Nodes{&root, &a, a.child[1]});
+    CheckNodeOrder(root.nodes(NodeMode::CHILD), Nodes{&a, root.child[3]});
+    CheckNodeOrder(root.nodes(NodeMode::LEVEL, 2), Nodes{a.child[1], a.child[3]});
+    CheckNodeOrder(root.nodes(NodeMode::TRUNCATED_LEAF, 2),
+                   Nodes{a.child[1], a.child[3], root.child[3]});
+    CheckNodeOrder(a.nodes(NodeMode::TRUNCATED_LEAF, 1), Nodes{&a});
+    CheckNodeOrder(a.nodes(NodeMode::LEVEL, 0), Nodes{});
+    CheckNodeOrder(a.nodes(NodeMode::TRUNCATED_LEAF, 0), Nodes{});
+    CheckNodeOrder(a.nodes(NodeMode::LEVEL, 8), Nodes{});
+    CheckNodeOrder(a.nodes(NodeMode::TRUNCATED_LEAF, 8), Nodes{deep, a.child[3]});
+    CheckNodeOrder(deep->nodes(NodeMode::CHILD), Nodes{});
+    CheckNodeOrder(deep->nodes(NodeMode::INTERNAL), Nodes{});
+    EXPECT_THROW(root.nodes(NodeMode::LEVEL), std::invalid_argument);
+    EXPECT_THROW(root.nodes(NodeMode::ALL, 1), std::invalid_argument);
+}
+
+template<St Dim>
+void CheckForest(OctreeGrid<Dim>& grid) {
+    using Node = typename OctreeGrid<Dim>::Node;
+    using Nodes = std::vector<const Node*>;
+    grid.root_node_1d_index(1)->set_child(0, new Node());
+    grid.root_node_1d_index(1)->child[0]->set_child(1, new Node());
+    grid.root_node_1d_index(3)->set_child(1, new Node());
+    grid.root_node_1d_storage_index(0)->set_child(0, new Node());
+    const auto& view = grid;
+    static_assert(std::is_same_v<decltype(*view.nodes().begin()), const Node&>);
+    static_assert(std::is_same_v<decltype(*grid.nodes().begin()), Node&>);
+    for (auto scope : {RootMode::INTERIOR, RootMode::GHOST, RootMode::ALL}) {
+        Nodes roots;
+        for (St i = 0; i < grid.storage_size(); ++i) {
+            const auto idx = grid.storage_1d_idx_to_indices(i);
+            bool interior = true;
+            for (St d = 0; d < Dim; ++d) {
+                interior &= idx[d] >= 0 && idx[d] < Int(grid.size(d));
+            }
+            if (scope == RootMode::ALL || interior == (scope == RootMode::INTERIOR)) {
+                roots.push_back(grid.root_node_1d_storage_index(i));
+            }
+        }
+        CheckNodeOrder(view.roots(scope), roots);
+        auto range = grid.roots(scope);
+        for (auto it = range.begin(); it != range.end(); ++it) {
+            EXPECT_EQ(it.indices(), grid.storage_1d_idx_to_indices(it->root_idx()));
+        }
+        for (auto mode : {NodeMode::ALL, NodeMode::LEAF, NodeMode::INTERNAL,
+                          NodeMode::CHILD, NodeMode::LEVEL, NodeMode::TRUNCATED_LEAF}) {
+            const bool limited = mode == NodeMode::LEVEL || mode == NodeMode::TRUNCATED_LEAF;
+            Nodes expected;
+            for (const auto* root : roots) {
+                auto subtree = limited ? root->nodes(mode, 1) : root->nodes(mode);
+                for (const auto& node : subtree) expected.push_back(&node);
+            }
+            auto nodes = limited ? grid.nodes(mode, 1, scope) : grid.nodes(mode, scope);
+            CheckNodeOrder(nodes, expected);
+            CheckNodeOrder(limited ? view.nodes(mode, 1, scope) : view.nodes(mode, scope), expected);
+            for (auto it = nodes.begin(); it != nodes.end(); ++it) {
+                typename OctreeGrid<Dim>::const_node_iterator cit = it;
+                EXPECT_EQ(&cit.root(), &it->find_root());
+                EXPECT_EQ(cit.root_indices(), grid.storage_1d_idx_to_indices(it->root_idx()));
+                EXPECT_EQ(&*cit, &*it);
+            }
+        }
+    }
+    EXPECT_EQ(grid.roots().begin(), grid.begin());
+    EXPECT_EQ(grid.roots().end(), grid.end());
+    EXPECT_EQ(grid.nodes().begin(), grid.nodes(NodeMode::ALL, RootMode::INTERIOR).begin());
+    EXPECT_TRUE(grid.nodes(NodeMode::LEVEL, 3).empty());
+    EXPECT_THROW(grid.nodes(NodeMode::TRUNCATED_LEAF), std::invalid_argument);
+}
+
+TEST(ogrid, combines_root_and_subtree_filters_in_all_dimensions) {
+    OctreeGrid1 line(5);
+    OctreeGrid2 plane(3, 2);
+    OctreeGrid3 volume(2, 2, 2);
+    CheckForest(line);
+    CheckForest(plane);
+    CheckForest(volume);
+}
+} // namespace
 
 TEST(ogrid, converts_face_direction_to_orientation){
     EXPECT_EQ(FaceDirectionToOrientation(_XM_), _M_);
@@ -17,6 +129,51 @@ TEST(ogrid, converts_face_direction_to_orientation){
     EXPECT_EQ(FaceDirectionToOrientation(_YP_), _P_);
     EXPECT_EQ(FaceDirectionToOrientation(_ZM_), _M_);
     EXPECT_EQ(FaceDirectionToOrientation(_ZP_), _P_);
+}
+
+TEST(ogrid, lower_dimensional_direction_classification){
+    for (auto x : {_M_, _C_, _P_}) {
+        const Direction<1> line(x);
+        EXPECT_EQ(line.is_face(), x != _C_);
+        EXPECT_EQ(line.is_corner(), line.is_face());
+        EXPECT_EQ(line.is_vertex(), line.is_face());
+        EXPECT_EQ(Direction<1>(static_cast<DirectionCode>(line)).orientations, line.orientations);
+        for (auto y : {_M_, _C_, _P_}) {
+            const Direction<2> plane(x, y);
+            EXPECT_EQ(plane.is_face(), (x == _C_) != (y == _C_));
+            EXPECT_EQ(plane.is_corner(), x != _C_ && y != _C_);
+            EXPECT_EQ(plane.is_vertex(), plane.is_corner());
+            EXPECT_EQ(Direction<2>(static_cast<DirectionCode>(plane)).orientations, plane.orientations);
+        }
+    }
+    EXPECT_THROW((void)Direction<1>(_YP_), std::invalid_argument);
+    EXPECT_THROW((void)Direction<2>(_ZM_), std::invalid_argument);
+}
+
+TEST(ogrid, general_direction_round_trips_all_axis_states){
+    const Direction<3> center;
+    EXPECT_TRUE(center.is_center());
+    EXPECT_EQ(static_cast<DirectionCode>(center), 0);
+    EXPECT_EQ(center.to_string(), "C");
+    EXPECT_FALSE(center.is_valid_in_dim(0));
+    EXPECT_FALSE(center.is_valid_in_dim(4));
+
+    for (auto x : {_M_, _C_, _P_}) {
+        for (auto y : {_M_, _C_, _P_}) {
+            for (auto z : {_M_, _C_, _P_}) {
+                const Direction<3> d(x, y, z);
+                const DirectionCode code = d;
+                EXPECT_EQ(Direction<3>(code).orientations, d.orientations);
+                EXPECT_EQ(d.is_center(), code == 0);
+                EXPECT_EQ(d.is_face(), IsFaceDirection(code));
+                EXPECT_EQ(d.is_corner(), IsCornerDirection(code));
+                EXPECT_EQ(d.is_vertex(), IsVertexDirection(code));
+                EXPECT_EQ(d.is_valid_in_dim(1), y == _C_ && z == _C_);
+                EXPECT_EQ(d.is_valid_in_dim(2), z == _C_);
+                EXPECT_TRUE(d.is_valid_in_dim(3));
+            }
+        }
+    }
 }
 
 TEST(ogrid, validates_direction_objects_by_dimension){

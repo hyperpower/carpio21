@@ -16,6 +16,10 @@
 // #endif
 
 namespace carpio {
+
+// Call worksharing loops collectively with shared buffers inside a parallel region.
+// Outside a parallel region, the calling thread processes the entire range.
+
 template<typename ST, typename VT>
 void Assign(const ST& n, VT*, const VT&);
 
@@ -53,156 +57,164 @@ void DivideEqual(  const ST& , VT*, const VT&);
 
 template<typename ST, typename VT>
 void Assign(const ST& len, VT* src, const VT& value){
-#pragma omp parallel for
-    for (int i = 0; i < len; ++i) {
+    const auto count = static_cast<ptrdiff_t>(len);
+#pragma omp for schedule(static)
+    for (ptrdiff_t i = 0; i < count; ++i) {
         src[i] = value;
     }
 }
 
 template<typename ST, typename VT>
 void AddEqual(const ST& n, VT* src, const VT* dst) {
-#pragma omp parallel for
-    for (int i = 0; i < n; ++i) {
+    const auto count = static_cast<ptrdiff_t>(n);
+#pragma omp for schedule(static)
+    for (ptrdiff_t i = 0; i < count; ++i) {
         src[i] += dst[i];
     }
 }
 template<typename ST, typename VT, typename VT2>
 void AddEqual(const ST& n, VT* a, const VT2* b) {
     // std::cout << "Add Equal 2T" << std::endl;
-#pragma omp parallel for
-    for (ST i = 0; i < n; ++i) {
+    const auto count = static_cast<ptrdiff_t>(n);
+#pragma omp for schedule(static)
+    for (ptrdiff_t i = 0; i < count; ++i) {
         a[i] += b[i];
     }
 }
 
-// template<typename ST>
-// void AddEqual_(const ST& n, float32_t* src, const float32_t* dst){
-// 	ST i = 0;
-// 	#ifdef __arm64__
-// 	for (; i <= n - 4; i += 4) {
-//         auto vr = vaddq_f32(vld1q_f32(&src[i]), vld1q_f32(&dst[i]));
-//         vst1q_f32(&src[i], vr);
-//     }
-// 	#endif
-// 	for (; i < n; ++i) {
-//         src[i] += dst[i];
-//     }
-// }
-// template<typename ST>
-// void AddEqual_(const ST& n, float64_t* src, const float64_t* dst){
-// 	ST i = 0;
-// 	#ifdef __arm64__
-// 	for (; i <= n - 2; i += 2) {
-//         auto vr = vaddq_f64(vld1q_f64(&src[i]), vld1q_f64(&dst[i]));
-//         vst1q_f64(&src[i], vr);
-//     }
-// 	#endif
-// 	for (; i < n; ++i) {
-//         src[i] += dst[i];
-//     }
-// }
 template<typename ST, typename VT>
 void MinusEqual(const ST& n, VT* src, const VT* dst) {
-#pragma omp parallel for
-    for (ST i = 0; i < n; ++i) {
+    const auto count = static_cast<ptrdiff_t>(n);
+#pragma omp for schedule(static)
+    for (ptrdiff_t i = 0; i < count; ++i) {
         src[i] -= dst[i];
     }
 }
 template<typename ST, typename VT, typename VT2>
 void MinusEqual(const ST& n, VT* src, const VT2* dst) {
-#pragma omp parallel for
-    for (ST i = 0; i < n; ++i) {
+    const auto count = static_cast<ptrdiff_t>(n);
+#pragma omp for schedule(static)
+    for (ptrdiff_t i = 0; i < count; ++i) {
         src[i] -= dst[i];
     }
 }
 template<typename ST, typename VT>
 void MultiplyEqual(const ST& n, VT* src, const VT* dst) {
-#pragma omp parallel for
-    for (int i = 0; i < n; ++i) {
+    const auto count = static_cast<ptrdiff_t>(n);
+#pragma omp for schedule(static)
+    for (ptrdiff_t i = 0; i < count; ++i) {
         src[i] *= dst[i];
     }
 }
 template<typename ST, typename VT>
 void DivideEqual(const ST& n, VT* src, const VT* dst) {
-#pragma omp parallel for
-    for (int i = 0; i < n; ++i) {
+    const auto count = static_cast<ptrdiff_t>(n);
+#pragma omp for schedule(static)
+    for (ptrdiff_t i = 0; i < count; ++i) {
         src[i] /= dst[i];
     }
 }
 template<typename ST, typename VT>
 void AddEqual(const ST& n, VT* src, const VT& dst) {
-#pragma omp parallel for
-    for (int i = 0; i < n; ++i) {
+    const auto count = static_cast<ptrdiff_t>(n);
+#pragma omp for schedule(static)
+    for (ptrdiff_t i = 0; i < count; ++i) {
         src[i] += dst;
     }
 }
 template<typename ST, typename VT>
 void MinusEqual(const ST& n, VT* src, const VT& dst) {
-#pragma omp parallel for
-    for (int i = 0; i < n; ++i) {
+    const auto count = static_cast<ptrdiff_t>(n);
+#pragma omp for schedule(static)
+    for (ptrdiff_t i = 0; i < count; ++i) {
         src[i] -= dst;
     }
 }
 template<typename ST, typename VT>
 void MultiplyEqual(const ST& n, VT* src, const VT& dst) {
-#pragma omp parallel for
-    for (int i = 0; i < n; ++i) {
+    const auto count = static_cast<ptrdiff_t>(n);
+#pragma omp for schedule(static)
+    for (ptrdiff_t i = 0; i < count; ++i) {
         src[i] *= dst;
     }
 }
 template<typename ST, typename VT, typename VT2>
 void MultiplyEqual(const ST& n, VT* src, const VT2* dst) {
-#pragma omp parallel for
-    for (int i = 0; i < n; ++i) {
+    const auto count = static_cast<ptrdiff_t>(n);
+#pragma omp for schedule(static)
+    for (ptrdiff_t i = 0; i < count; ++i) {
         src[i] *= dst[i];
     }
 }
 template<typename ST, typename VT, typename VT2>
 void MultiplyEqual(const ST& n, VT* src, const VT2& dst) {
-#pragma omp parallel for
-    for (int i = 0; i < n; ++i) {
+    const auto count = static_cast<ptrdiff_t>(n);
+#pragma omp for schedule(static)
+    for (ptrdiff_t i = 0; i < count; ++i) {
         src[i] *= dst;
     }
 }
 template<typename ST, typename VT>
 void DivideEqual(const ST& n, VT* src, const VT& dst) {
-#pragma omp parallel for
-    for (int i = 0; i < n; ++i) {
+    const auto count = static_cast<ptrdiff_t>(n);
+#pragma omp for schedule(static)
+    for (ptrdiff_t i = 0; i < count; ++i) {
         src[i] /= dst;
     }
 }
 template<typename ST, typename VT, typename VT2>
 void DivideEqual(const ST& n, VT* src, const VT2* dst) {
-#pragma omp parallel for
-    for (int i = 0; i < n; ++i) {
+    const auto count = static_cast<ptrdiff_t>(n);
+#pragma omp for schedule(static)
+    for (ptrdiff_t i = 0; i < count; ++i) {
         src[i] /= dst[i];
     }
 }
 template<typename ST, typename VT>
 void Nagative(const ST& n, VT* src) {
-#pragma omp parallel for
-    for (int i = 0; i < n; ++i) {
+    const auto count = static_cast<ptrdiff_t>(n);
+#pragma omp for schedule(static)
+    for (ptrdiff_t i = 0; i < count; ++i) {
         src[i] =  -(src[i]);
     }
 }
 template<typename ST, typename VT>
 void Nagative(const ST& n, const VT* src,  VT* dst) {
-#pragma omp parallel for
-    for (int i = 0; i < n; ++i) {
+    const auto count = static_cast<ptrdiff_t>(n);
+#pragma omp for schedule(static)
+    for (ptrdiff_t i = 0; i < count; ++i) {
         dst[i] =  -(src[i]);
     }
 }
 
 template<typename ST, typename VT>
+void Multiply(const ST& n, const VT* a, const VT* b, VT* res) {
+    const auto count = static_cast<ptrdiff_t>(n);
+#pragma omp for schedule(static)
+    for (ptrdiff_t i = 0; i < count; ++i) {
+        res[i] = a[i] * b[i];
+    }
+}
+
+template<typename ST, typename VT>
+void Multiply(const ST& n, const VT* a, VT factor, VT* res) {
+    const auto count = static_cast<ptrdiff_t>(n);
+#pragma omp for schedule(static)
+    for (ptrdiff_t i = 0; i < count; ++i) {
+        res[i] = a[i] * factor;
+    }
+}
+
+template<typename ST, typename VT>
 void Add(const ST& n, const VT* a, const VT* b, VT* res) {
-#pragma omp parallel for
-    for (ST i = 0; i < n; ++i) {
+    const auto count = static_cast<ptrdiff_t>(n);
+#pragma omp for schedule(static)
+    for (ptrdiff_t i = 0; i < count; ++i) {
         res[i] = a[i] + b[i];
     }
 }
 template<typename ST, typename VT>
 void AddInterval(const ST& start, const ST& end, const VT* a, const VT* b, VT* res) {
-// #pragma omp parallel for
     for (ST i = start; i < end; ++i) {
         res[i] = a[i] + b[i];
     }
@@ -271,37 +283,28 @@ void AddUnroll256(const int& n, const VT* a, const VT* b, VT* res) {
 
 template<typename ST, typename VT>
 void AddUnroll(const ST& n, const VT* a, const VT* b, VT* res) {
+    const auto count = static_cast<ptrdiff_t>(n);
+#pragma omp for schedule(static)
+    for (ptrdiff_t i = 0; i < count; i += 4) {
+        if (count - i >= 4) {
 #ifdef __ARM_NEON_ON
-    AddUnrollNeon(n, a, b, res);
-#else 	
-    // if(n == 8){
-    // 	AddUnroll8(a,b,res);
-    // 	return;
-    // }
-    ST i  = 0;
-    ST ns = (n < 3) ? 0 : (n - 3);
-    ST i1 = i + 1; 
-    ST i2 = i + 2; 
-    ST i3 = i + 3; 
-#pragma omp parallel for
-    for (i = 0; i < ns; i += 4) {
-        res[i ] = a[i ] + b[i ];   
-        res[i1] = a[i1] + b[i1];
-        res[i2] = a[i2] + b[i2];
-        res[i3] = a[i3] + b[i3];
-        i1 += 4; 
-        i2 += 4; 
-        i3 += 4; 
-    }
-    for (; i < n; ++i) {
-        res[i] = a[i] + b[i];
-    }
+            AddUnrollNeon(4, a + i, b + i, res + i);
+#else
+            res[i]     = a[i]     + b[i];
+            res[i + 1] = a[i + 1] + b[i + 1];
+            res[i + 2] = a[i + 2] + b[i + 2];
+            res[i + 3] = a[i + 3] + b[i + 3];
 #endif
+        } else {
+            AddInterval(i, count, a, b, res);
+        }
+    }
 }
 template<typename ST, typename VT>
 void Minus(const ST& n, const VT* a, const VT* b, VT* res) {
-#pragma omp parallel for
-    for (ST i = 0; i < n; ++i) {
+    const auto count = static_cast<ptrdiff_t>(n);
+#pragma omp for schedule(static)
+    for (ptrdiff_t i = 0; i < count; ++i) {
         res[i] = a[i] - b[i];
     }
 }

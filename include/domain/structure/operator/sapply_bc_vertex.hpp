@@ -5,8 +5,13 @@
 #include "algebra/algebra.hpp"
 #include "domain/boundary/boundary_index.hpp"
 #include "domain/base/base_operator.hpp"
+#include "domain/direction.hpp"
 
 #include "domain/structure/structure.hpp"
+#include <algorithm>
+#include <cmath>
+#include <optional>
+#include <stdexcept>
 
 
 namespace carpio{
@@ -422,6 +427,84 @@ auto _AverageVertxValueByDistance(FIELD&  field,
 }
 
 template<class FIELD>
+typename FIELD::ValueType _GetBoundaryIntersectionExp(
+    const FIELD& field,
+    const typename FIELD::Index& idxg,
+    const Direction<FIELD::Dim>& direction,
+    const std::array<BoundaryIndex::spcBC, FIELD::Dim>& conditions,
+    Vt time)
+{
+    using Exp = typename FIELD::ValueType;
+    using BC = BoundaryCondition;
+    const auto& grid = field.grid();
+    auto boundary = idxg;
+    auto interior = idxg;
+    bool all_periodic = true;
+
+    // Wrap only periodic axes. On the other axes locate the physical
+    // boundary vertex and its nearest interior neighbor.
+    for(auto axis : ArrAxes<FIELD::Dim>()){
+        const auto& bc = conditions[axis];
+        if(!bc){
+            continue;
+        }
+        const auto n = grid.n(axis) - 1;
+        if(n <= 0){
+            throw std::invalid_argument("A boundary axis needs an interior vertex.");
+        }
+        if(bc->type() == BC::_BC3_){
+            const auto r = idxg[axis] % n;
+            boundary[axis] = interior[axis] = r < 0 ? r + n : r;
+        }else if(bc->type() == BC::_BC1_ || bc->type() == BC::_BC2_){
+            all_periodic = false;
+            const bool lower = direction.orientation(axis) == _M_;
+            boundary[axis] = lower ? -1 : n;
+            interior[axis] = lower ? 0 : n - 1;
+        }else{
+            throw std::invalid_argument("Unknown boundary condition at an intersection.");
+        }
+    }
+    if(all_periodic){
+        return Exp(interior);
+    }
+
+    const auto p = grid.v(boundary);
+    const auto value = [&](const BoundaryCondition& bc){
+        return bc.value(p.value(_X_), p.value(_Y_), p.value(_Z_), time);
+    };
+    std::optional<Vt> prescribed;
+    for(const auto& bc : conditions){
+        if(!bc || bc->type() != BC::_BC1_){
+            continue;
+        }
+        const auto v = value(*bc);
+        if(!prescribed){
+            prescribed = v;
+        }else{
+            const auto scale = std::max({Vt(1), std::abs(v), std::abs(*prescribed)});
+            if(std::abs(v - *prescribed) > 1e-12 * scale){
+                throw std::invalid_argument(
+                    "Incompatible Dirichlet values at a boundary intersection.");
+            }
+        }
+    }
+    if(prescribed){
+        return Exp(*prescribed);
+    }
+
+    // First-order extrapolation with the same sign as GetBoundaryVertexExpType2.
+    Vt correction = 0;
+    for(auto axis : ArrAxes<FIELD::Dim>()){
+        const auto& bc = conditions[axis];
+        if(bc && bc->type() == BC::_BC2_){
+            const auto distance = std::abs(idxg[axis] - interior[axis]) * grid.dc();
+            correction += distance * value(*bc);
+        }
+    }
+    return Exp(interior) - correction;
+}
+
+template<class FIELD>
 auto _FindBoundaryVertexValueInExp(
     FIELD&               field,
     const typename FIELD::Index&  idx,
@@ -430,97 +513,39 @@ auto _FindBoundaryVertexValueInExp(
     const Vt&            time, 
     SGridUniformTag, SGhostRegularTag, SOrderTag, DimTag)
 {
-    EXPAND_FIELD(FIELD);
-    EXPAND_FIELD_TAG(FIELD);
-
-    typedef typename FIELD::ValueType Exp;
-
-    auto& ghost = field.ghost();
-    auto didx = GetDeltaIndex(idx, idxg); //ghost - idx
-
-    // if(ghost.is_ghost_vertex(idxg)){
-    //     auto bid  = ghost.boundary_id_vertex(idx, idxg, axe, ori);
-    //     auto spbc = bi.find(bid);
-    //     isbc3 = (spbc->type() == BoundaryCondition::_BC3_);
-    // }
-    if(OnSameAxe(didx)){
-        auto axe  = GetDeltaAxe(didx);
-        auto ori  = GetDeltaOrientOnAxe(idx, idxg, axe); 
-        return Value(field, bi, idx, idxg, axe, ori, time);
-    }else{
-        // std::cout << "_FindBoundaryVertexValueInExp Not on same axe" << std::endl;
-        // Not on same axes
-        // auto axe  = GetDeltaAxe(didx);
-        // auto ori  = GetDeltaOrientOnAxe(idx, idxg, axe); 
-        // return Value(field, bi, idx, idxg, axe, ori, time);
-        
-        Exp expone(0);
-        // std::array<Index, FIELD::Dim> arridx;
-        // arridx.fill(idx);
-        std::array<int, FIELD::Dim> arrbid;
-        arrbid.fill(-1);
-        // std::cout << "input idx  = " << idx <<std::endl; 
-        // std::cout << "      idxg = " << idxg <<std::endl; 
-        // std::cout << "     didx  = " << didx << std::endl;
-        for(auto d : ArrAxes<FIELD::Dim>()){
-            // Go Back from ghost
-            auto step = Sign(didx[d]) * (std::abs(didx[d]) + 1);
-            auto idxng = idxg;
-            while( std::abs(step) > 0){
-                Shift(idxng, d, ToOrientationSign(-(Sign(step))));
-                if(! (ghost.is_ghost_vertex(idxng))){ 
-                    auto ori  = GetDeltaOrientOnAxe(idxng, idxg, d); 
-                    arrbid[d] = ghost.boundary_id_vertex(idxng, idxg, d, ori); 
-                    expone    = Value(field, bi, idxng, idxg, d, ori, time); 
-                }
-                step = (Sign(step)) * (std::abs(step) - 1);
-            }
-        }
-        int count_bid = std::count_if(arrbid.begin(), arrbid.end(), [](int i) { return i == -1; });
-        if(count_bid == 1){
-            return expone;
-        }
-        if(count_bid >= 2){
-            // std::cout << "idx  " << idx << std::endl;
-            // std::cout << "idxg " << idxg << std::endl;
-            // std::cout << "didx " << didx << std::endl;
-            // std::cout << "count_bid " << count_bid << std::endl;
-            std::array<Exp, FIELD::Dim> arrexp;
-            arrexp.fill(Exp(0));
-            std::array<Index, FIELD::Dim> arridx;
-            arridx.fill(idx);
-            std::array<int, FIELD::Dim> arrbtype;
-            arrbtype.fill(-1);
-            // Go from center
-            for(auto d : ArrAxes<FIELD::Dim>()){
-                auto step  = didx[d];
-                auto idxng = idx;
-                while( std::abs(step) > 0){
-                    Shift(idxng, d, ToOrientationSign(Sign(step)));
-                    // std::cout << "idxng " << idxng << std::endl;  
-                    if(ghost.is_ghost_vertex(idxng)){ 
-                        // std::cout << "idxng is ghost" << idxng << std::endl;  
-                        auto ori  = GetDeltaOrientOnAxe(idx, idxng, d); 
-                        auto bid = ghost.boundary_id_vertex(idx, idxng, d, ori); 
-                        auto spbc = bi.find(bid);
-                        arrbtype[d] = spbc->type();
-                        arridx[d]   = idxng;
-                        arrexp[d]   = Value(field, bi, idx, idxng, d, ori, time); 
-                    }
-                    step = (Sign(step)) * (std::abs(step) - 1);
-                } 
-            }
-            int count_b3type = std::count_if(arrbtype.begin(), arrbtype.end(), [](int i) { return i == BoundaryCondition::_BC3_; });
-            // std::cout << "count_bidc " << count_b3type << std::endl;
-            if(count_b3type >= 2){
-                // std::cout << "double 3 bc ------------" << std::endl;
-                auto axe  = GetDeltaAxe(didx);
-                auto ori  = GetDeltaOrientOnAxe(idx, idxg, axe); 
-                return Value(field, bi, idx, idxg, axe, ori, time);
-            }
-            return _AverageCenterValueByDistance(field, idx, arridx, arrexp);  
+    // Interior vertex indices range from 0 through n(d) - 2.
+    Direction<FIELD::Dim> direction;
+    for(auto axis : ArrAxes<FIELD::Dim>()){
+        if(idxg[axis] < 0){
+            direction.orientations[axis] = _M_;
+        }else if(idxg[axis] >= field.grid().n(axis) - 1){
+            direction.orientations[axis] = _P_;
         }
     }
+
+    if(direction.is_center()){
+        throw std::logic_error(
+            "A ghost vertex must have at least one boundary direction.");
+    }
+    if(direction.is_face()){
+        for(auto axis : ArrAxes<FIELD::Dim>()){
+            const auto side = direction.orientation(axis);
+            if(side != _C_){
+                return Value(field, bi, idx, idxg, axis, side, time);
+            }
+        }
+    }
+
+    std::array<BoundaryIndex::spcBC, FIELD::Dim> conditions{};
+    for(auto axis : ArrAxes<FIELD::Dim>()){
+        const auto side = direction.orientation(axis);
+        if(side == _C_){
+            continue;
+        }
+        const auto bid = field.ghost().boundary_id_vertex(idx, idxg, axis, side);
+        conditions[axis] = bi.find(bid);
+    }
+    return _GetBoundaryIntersectionExp(field, idxg, direction, conditions, time);
 }
 
 

@@ -267,10 +267,8 @@ ArrayListT_<T>& ArrayListT_<T>::operator=(const ArrayListT_<T> &a) {
 }
 template<typename T>
 ArrayListT_<T>& ArrayListT_<T>::operator=(ArrayListT_<T> &&a) {
-    // std::cout << "ArrayListT operator= &&" << std::endl;
-    if (this == &a) {
-        return *this;
-    } else {
+    if (this != &a) {
+        delete[] m_p;
         m_Len   = a.m_Len;
         m_p     = a.m_p;
         a.m_Len = 0;

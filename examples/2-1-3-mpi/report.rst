@@ -16,5 +16,13 @@ Install OpenMPI by Homebrew
     brew install open-mpi
 
 
+On Windows
+-------------------
+Install Microsoft MPI by downloading the installer from the official Microsoft website.
+
+
+
+
+
 
 

@@ -11,7 +11,7 @@ FILE_ORIGINAL = [
     # "plot.py",
     "run.py",
     "report.rst",
-    "685_bus.mtx"
+    os.path.join("data", "685_bus.mtx"),
 ]
 
 if __name__ == '__main__':

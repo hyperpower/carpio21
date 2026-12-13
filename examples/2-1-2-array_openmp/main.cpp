@@ -1,26 +1,17 @@
 #include <iostream>
-#include <memory> 
+#include <algorithm>
+#include <array>
 #include <string>
 #include <thread>
 #include <sstream>
 #include <chrono>
+#include <stdexcept>
+#include <vector>
 #ifdef OPENMP
 #include <omp.h>
-#endif 
+#endif
 #include "algebra/algebra.hpp"
 #include "io/gnuplot.hpp"
-#include "utility/tinyformat.hpp"
-#include <memory>
-
-#if defined(WIN32) || defined(_WIN32) || defined(__WIN32__) || defined(__TOS_WIN__)
-//defined for 32 and 64-bit environments
-#include <windows.h>                // for Sleep(), _mktemp()
-#elif defined(unix) || defined(__unix) || defined(__unix__) || defined(__APPLE__)
-//all UNIX-like OSs (Linux, *BSD, MacOSX, Solaris, ...)
-#include <unistd.h>            // for access(), mkstemp()
-#else
-#error unsupported or unknown operating system
-#endif
 
 using namespace carpio;
 
@@ -39,147 +30,173 @@ int ThreadPrint(int nt){
     return 0;
 }
 
-// input singal task time in milliseconds
-// ouput wall time of parallel runing
-double TimeTest(double single_dt, int n_threads, int n_loop){
-    auto begin = std::chrono::system_clock::now();
-    omp_set_num_threads(n_threads);
-// #ifdef OPENMP
-    // std::cout << "num thread = " << nt << std::endl;
-#pragma omp parallel for
-    for(int i=0; i<n_loop; ++i) {
-        // usleep(St(single_dt * 1000));
-        // std::this_thread::sleep_for(std::chrono::microseconds(std::size_t(single_dt * 1000)));
-        // std::cout << "thread" << omp_get_thread_num() << std::endl;
-#if defined(WIN32) || defined(_WIN32) || defined(__WIN32__) || defined(__TOS_WIN__)
-        Sleep(single_dt);
-#elif defined(unix) || defined(__unix) || defined(__unix__) || defined(__APPLE__)
-        usleep(St(single_dt * 1000));
-#endif
-    }
-// #endif
-    auto end = std::chrono::system_clock::now();
-    auto elapsed = std::chrono::duration_cast<std::chrono::microseconds>(end - begin);
-    
-    return elapsed.count() / 1000.0;
-}
-
-auto TimeTestRun(double single_dt){
-    std::vector<double> nts = {1, 2, 4, 8, 16};
-    // std::vector<double> nls = {10,50,100,500,1000};
-    int n_loop = 1000;
-    std::vector<double> rts; //ratio = vt / wt * 100%
-    tfm::format(std::cout, "%10s %10s %10s %10s\n", "Sigle", "n Loop", "Wall time", "Ratio");
-    
-    for(auto nt: nts){
-        double wt = TimeTest(single_dt, nt, n_loop);
-        double rt = wt / (single_dt * n_loop);
-        tfm::format(std::cout, "%10d %10d %10d %10d\n", single_dt, n_loop, wt, rt);
-        rts.push_back(rt);
-    }
-
-    return ToGnuplotActor(nts, rts);
-}
-
-auto TimeTestNumThread(const std::vector<double>& t_times, int n_thread){
-    // std::vector<double> t_times = {1, 2, 4, 8, 16};
-    int n_loop = 1000;
-    std::vector<double> rts; //ratio = vt / wt * 100%
-    std::vector<double> stt;
-    tfm::format(std::cout, "%10s %10s %10s %10s %10s\n","Single", "n Thread", "n Loop", "Wall time", "Ratio");
-
-    for(auto tt : t_times){
-        double st = TimeTest(tt, 1, n_loop);
-        tfm::format(std::cout, "%10d %10d %10d %10d %10d\n", tt, 1, n_loop, st, 1.0);
-        stt.push_back(st);
-        // rts.push_back(1);
-        if(n_thread > 1){
-            double wt = TimeTest(tt, n_thread, n_loop);
-            double rt = st / wt / n_thread;
-            tfm::format(std::cout, "%10d %10d %10d %10d %10d\n", tt, n_thread, n_loop, wt, rt);
-            rts.push_back(rt);
+double ArrayOp(int nt, St na){
+    const ArrayListV_<double> a(na, 2.0), b(na, 1.0);
+    ArrayListV_<double> c(na, 0.0), tmp(na, 0.0);
+    std::array<double, 3> samples{};
+    // Warm up once, then time only the five BLAS operations and their parallel region.
+    for (int run = -1; run < static_cast<int>(samples.size()); ++run) {
+        int actual_threads = 0;
+        const auto start = std::chrono::steady_clock::now();
+#pragma omp parallel num_threads(nt)
+        {
+#pragma omp master
+            {
+                actual_threads = omp_get_num_threads();
+            }
+            Add(na, a.data(), b.data(), c.data());
+            Multiply(na, a.data(), b.data(), tmp.data());
+            MinusEqual(na, c.data(), tmp.data());
+            Multiply(na, a.data(), 5.0, tmp.data());
+            AddEqual(na, c.data(), tmp.data());
+        }
+        const auto elapsed = std::chrono::steady_clock::now() - start;
+        if (actual_threads != nt) {
+            throw std::runtime_error("Unexpected OpenMP thread count");
+        }
+        if (run >= 0) {
+            samples[run] = std::chrono::duration<double, std::milli>(elapsed).count();
         }
     }
-
-    return ToGnuplotActor(stt, rts);
-
-}
-
-
-void TimeTestPlot(){
-    Gnuplot gnu;
-    gnu.set_terminal_png("./fig/timetest");
-    gnu.set_grid();
-    // gnu.set_xlogscale();
-    gnu.set("key right bottom");
-    gnu.set_yrange(0.0, 1.2);
-    gnu.set_xlabel("Single Thread Wall Time (ms)");
-    gnu.set_xlogscale();
-    gnu.set_ylabel("Ratio");
-    std::vector<int> vnt = {2, 4, 6, 8};
-    std::vector<double> sts = {0.001, 0.005, 0.01, 0.05, 0.1, 0.5, 1, 5};
-    for(auto& nt: vnt){
-        // std::cout << "Single Task Time = " << sdt << "ms" << std::endl;
-        auto a = TimeTestNumThread(sts, nt);
-        a.command("using 1:2 title \"Num of Threads = " + ToString(nt) + "\" ");
-        a.style("with linespoints pt 2 lw 2");
-        gnu.add(a);
+    for (St i = 0; i < na; ++i) {
+        if (c[i] != 11.0) {
+            throw std::runtime_error("Incorrect array result at index " + std::to_string(i));
+        }
     }
-    
-    gnu.plot();
-}
-
-double ArrayOp(int nt, double na){
-    ArrayListV_<double> a(na), b(na);
-    a.assign(2);
-    b.assign(1);
-    omp_set_num_threads(nt);
-    auto start = std::chrono::steady_clock::now();
-    b = a + b - a * b + 5.0 * a;
-    auto end  = std::chrono::steady_clock::now();
     std::cout << "Num of threads = " << nt;
     std::cout << " Size = " << na;
-    auto elapsed = std::chrono::duration_cast<std::chrono::microseconds>(end - start);
-    std::cout << " Time = " << elapsed.count() / 1000.0 << "ms" << std::endl;
-    return elapsed.count();
+    std::sort(samples.begin(), samples.end());
+    const double elapsed_ms = samples[samples.size() / 2];
+    if (elapsed_ms <= 0.0) {
+        throw std::runtime_error("Array timing below clock resolution");
+    }
+    std::cout << " Median time = " << elapsed_ms << "ms" << std::endl;
+    return elapsed_ms;
 }
 
 void ArrayOpPlot(){
-    Gnuplot gnu;
-    gnu.set_terminal_png("./fig/arrayop");
-    gnu.set_grid();
-    gnu.set("key left top");
-    gnu.set_yrange(0.0, 2.0);
-    gnu.set_xlabel("Single Thread Wall Time (ms)");
-    gnu.set_ylabel("Ratio");
-    gnu.set_xlogscale();
-    // gnu.set_ylogscale();
-    ArrayListV_<double> vna = {1e4, 1e5, 1e6, 5e6, 1e7, 5e7, 1e8, 5e8};
-    ArrayListV_<double> vnt = {2, 4, 6, 8}; // n > 2
-    ArrayListV_<double> vst(vna.size());
-    for(int i = 0; i< vna.size(); i++){
-        vst[i] = ArrayOp(1, vna[i]);
+    const std::vector<St> sizes = {
+        10'000, 100'000, 500'000, 1'000'000, 2'000'000,
+        3'000'000, 4'000'000, 5'000'000, 10'000'000, 50'000'000
+    };
+    Gnuplot time_plot, speedup_plot;
+    time_plot.set_terminal_png("./fig/arrayop_time");
+    speedup_plot.set_terminal_png("./fig/arrayop_speedup");
+    for (auto* plot : {&time_plot, &speedup_plot}) {
+        plot->set_grid();
+        plot->set("key inside left top vertical");
+        plot->set_xlabel("Array Size (-)");
+        plot->set_xlogscale();
+        plot->set("xtics ('10k' 10000, '100k' 100000, '500k' 500000, '1M' 1000000, "
+                  "'2M' 2000000, '3M' 3000000, '' 4000000, '5M' 5000000, '10M' 10000000, '50M' 50000000)");
+        plot->set_xrange(8000, 65'000'000);
     }
-    for(auto& nt: vnt){
-        ArrayListV_<double> vr;
-        ArrayListV_<double> vdt;
-        for(int i = 0; i< vna.size(); i++){
-            auto st = vst[i];
-            auto dt = ArrayOp(nt, vna[i]);
-            double r = st / dt / nt;
-            vr.push_back(r);
-            vdt.push_back(st);
+    time_plot.set_ylabel("Wall Time (ms)");
+    time_plot.set_ylogscale();
+    speedup_plot.set_ylabel("Speedup (-)");
+    speedup_plot.set("yrange [0:*]");
+
+    omp_set_dynamic(0);
+    std::vector<double> baseline(sizes.size());
+    for (int nt : {1, 2, 4, 6, 8}) {
+        std::vector<double> times(sizes.size()), speedups(sizes.size());
+        for (St i = 0; i < sizes.size(); ++i) {
+            times[i] = ArrayOp(nt, sizes[i]);
+            if (nt == 1) {
+                baseline[i] = times[i];
+            }
+            speedups[i] = baseline[i] / times[i];
         }
-        auto a = ToGnuplotActor(vdt, vr);
-        a.command() = "using 1:2 title \"Num of Thread = " + ToString(nt) + "\" ";
-        a.style()   = "with linespoints ps 2 lw 2";
-        gnu.add(a);
+        const auto title = "using 1:2 title '" + std::to_string(nt)
+                         + (nt == 1 ? " thread'" : " threads'");
+        const auto style = "with linespoints ps 1.5 lw 2";
+        time_plot.add(ToGnuplotActor(sizes, times, title, style));
+        speedup_plot.add(ToGnuplotActor(sizes, speedups, title, style));
     }
-    gnu.plot();
+    time_plot.plot();
+    speedup_plot.plot();
+}
+
+void ArrayBlockPlot() {
+    constexpr St n = 10'000'000;
+    constexpr int threads = 8;
+    constexpr St per_thread = n / threads;
+    static_assert(n % threads == 0);
+    omp_set_dynamic(0);
+    const double baseline = ArrayOp(threads, n);
+    const ArrayListV_<double> a(n, 2.0), b(n, 1.0);
+    ArrayListV_<double> c(n, 0.0), tmp(n, 0.0);
+    std::vector<St> blocks;
+    std::vector<double> times;
+    for (St block = 4096; block <= 1'048'576; block *= 2) {
+        std::fill_n(c.data(), n, 0.0);
+        std::array<double, 3> samples{};
+        for (int run = -1; run < static_cast<int>(samples.size()); ++run) {
+            int actual_threads = 0;
+            const auto start = std::chrono::steady_clock::now();
+#pragma omp parallel num_threads(threads)
+            {
+                const St first = omp_get_thread_num() * per_thread;
+                const St last = first + per_thread;
+#pragma omp master
+                {
+                    actual_threads = omp_get_num_threads();
+                }
+                // Each thread completes all five passes on its own block.
+                for (St begin = first; begin < last; begin += block) {
+                    const St end = std::min(begin + block, last);
+                    for (St i = begin; i < end; ++i) c[i] = a[i] + b[i];
+                    for (St i = begin; i < end; ++i) tmp[i] = a[i] * b[i];
+                    for (St i = begin; i < end; ++i) c[i] -= tmp[i];
+                    for (St i = begin; i < end; ++i) tmp[i] = 5.0 * a[i];
+                    for (St i = begin; i < end; ++i) c[i] += tmp[i];
+                }
+            }
+            const auto elapsed = std::chrono::steady_clock::now() - start;
+            if (actual_threads != threads) {
+                throw std::runtime_error("Unexpected OpenMP thread count");
+            }
+            if (run >= 0) {
+                samples[run] = std::chrono::duration<double, std::milli>(elapsed).count();
+            }
+        }
+        for (St i = 0; i < n; ++i) {
+            if (c[i] != 11.0) {
+                throw std::runtime_error("Incorrect blocked result at index " + std::to_string(i));
+            }
+        }
+        std::sort(samples.begin(), samples.end());
+        blocks.push_back(block);
+        times.push_back(samples[samples.size() / 2]);
+        std::cout << "Block size = " << block << " Median time = "
+                  << times.back() << "ms" << std::endl;
+    }
+
+    Gnuplot plot;
+    plot.set_terminal_png("./fig/arrayop_block");
+    plot.set_grid();
+    plot.set("key inside left top vertical");
+    plot.set_xlabel("Block Size (elements)");
+    plot.set_ylabel("Wall Time (ms)");
+    plot.set_xlogscale(2);
+    plot.set_xrange(3500, 1'250'000);
+    plot.set("xtics ('4K' 4096, '8K' 8192, '16K' 16384, '32K' 32768, '64K' 65536, "
+             "'128K' 131072, '256K' 262144, '512K' 524288, '1024K' 1048576)");
+    plot.set_yrange(0, 1.3 * std::max(baseline, *std::max_element(times.begin(), times.end())));
+    plot.add(ToGnuplotActor(blocks, times, "using 1:2 title 'Blocked (8 threads)'",
+                            "with linespoints pt 7 ps 1.3 lw 2"));
+    plot.add(ToGnuplotActor(blocks, std::vector<double>(blocks.size(), baseline),
+                            "using 1:2 title 'Unblocked BLAS (8 threads)'",
+                            "with lines dt 2 lw 2"));
+    plot.plot();
 }
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string(argv[1]) == "--blocking") {
+        ArrayBlockPlot();
+        return 0;
+    }
     ThreadPrint(3);
-    TimeTestPlot();
     ArrayOpPlot();
+    ArrayBlockPlot();
 }

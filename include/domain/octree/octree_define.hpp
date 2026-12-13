@@ -5,6 +5,23 @@
 
 namespace carpio {
 
+/// Select root cells by their position in the background grid.
+enum class OGridRootIteratorType {
+    INTERIOR,  ///< Exclude the padded storage layer.
+    GHOST,     ///< Only the padded storage layer.
+    ALL        ///< Include every stored root.
+};
+
+/// Select nodes in subtree preorder. Levels are absolute Morton levels.
+enum class ONodeIteratorType {
+    ALL,            ///< Include the starting node and all descendants.
+    LEAF,           ///< Nodes without children.
+    INTERNAL,       ///< Nodes with at least one child.
+    CHILD,          ///< Existing direct children of the starting node.
+    LEVEL,          ///< Nodes exactly at the requested level.
+    TRUNCATED_LEAF  ///< Leaves above the cutoff and all nodes at the cutoff.
+};
+
 inline Axes VerticalAxes2D(const Axes& a) {
 	ASSERT(a != _Z_);
 	return a == _X_ ? _Y_ : _X_;

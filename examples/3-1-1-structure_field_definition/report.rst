@@ -58,19 +58,15 @@ in 1 dimension. The size of each grid cell are different.
 
 3 Dimension 
 -------------
-.. raw:: html
-   :file: fig/UniformGrid3d.div
-
-.. figure:: fig/0.svg
+.. plotly-figure:: fig/UniformGrid3d.div
+   :name: fig-uniform-grid-3d
    :align: center
 
    Uniform Structure Grid 3D.
 
 
-.. raw:: html
-   :file: fig/NonUniformGrid3d.div
-
-.. figure:: fig/0.svg
+.. plotly-figure:: fig/NonUniformGrid3d.div
+   :name: fig-nonuniform-grid-3d
    :align: center
 
    NonUniform Structure Grid 3D.

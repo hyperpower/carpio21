@@ -7,10 +7,12 @@
 #include "onode.hpp"
 #include "ocell.hpp"
 #include "ogrid_root_iterator.hpp"
+#include "ogrid_node_iterator.hpp"
 
 #include <array>
 #include <cmath>
 #include <functional>
+#include <ranges>
 #include <vector>
 
 
@@ -51,6 +53,10 @@ public:
     typedef std::function<void(const_ref_Node)> FunConstNode;
     typedef OGridRootIterator_<Self, Node, pNode, Node&> iterator;
     typedef OGridRootIterator_<const Self, Node, const_pNode, const Node&> const_iterator;
+    using node_iterator = OGridNodeIterator_<Self, Node, pNode, Node&>;
+    using const_node_iterator = OGridNodeIterator_<const Self, Node, const_pNode, const Node&>;
+    using RootType = OGridRootIteratorType;
+    using NodeType = ONodeIteratorType;
 
 protected:
 
@@ -148,6 +154,40 @@ public:
 
     const_iterator cend() const {
         return const_iterator(this, size());
+    }
+
+    auto roots(RootType type = RootType::INTERIOR) {
+        const auto limit = type == RootType::INTERIOR ? size() : storage_size();
+        return std::ranges::subrange(iterator(this, 0, type), iterator(this, limit, type));
+    }
+
+    auto roots(RootType type = RootType::INTERIOR) const {
+        const auto limit = type == RootType::INTERIOR ? size() : storage_size();
+        return std::ranges::subrange(const_iterator(this, 0, type), const_iterator(this, limit, type));
+    }
+
+    auto nodes(NodeType type = NodeType::ALL, RootType scope = RootType::INTERIOR) {
+        const auto range = roots(scope);
+        return std::ranges::subrange(node_iterator(range.begin(), type),
+                                     node_iterator(range.end(), type));
+    }
+
+    auto nodes(NodeType type = NodeType::ALL, RootType scope = RootType::INTERIOR) const {
+        const auto range = roots(scope);
+        return std::ranges::subrange(const_node_iterator(range.begin(), type),
+                                     const_node_iterator(range.end(), type));
+    }
+
+    auto nodes(NodeType type, St level, RootType scope = RootType::INTERIOR) {
+        const auto range = roots(scope);
+        return std::ranges::subrange(node_iterator(range.begin(), type, level),
+                                     node_iterator(range.end(), type, level));
+    }
+
+    auto nodes(NodeType type, St level, RootType scope = RootType::INTERIOR) const {
+        const auto range = roots(scope);
+        return std::ranges::subrange(const_node_iterator(range.begin(), type, level),
+                                     const_node_iterator(range.end(), type, level));
     }
 
     void for_each_root(FunNode fun) {

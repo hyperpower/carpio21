@@ -10,6 +10,37 @@
 
 using namespace carpio;
 
+TEST(MatrixSCR, PreallocatedProducts) {
+    using Arr = ArrayListV_<double>;
+    using Indices = ArrayListV_<St>;
+    const MatrixSCR_<double> A(3, 2, 3, Arr{2, -1, 4},
+                               Indices{0, 2, 2, 3}, Indices{0, 1, 1});
+    const Arr x{3, 5};
+    Arr z(3, 99.0);
+    const auto storage = z.data();
+    A.mult(x, z);
+    EXPECT_EQ(storage, z.data());
+    EXPECT_DOUBLE_EQ(z[0], 1);
+    EXPECT_DOUBLE_EQ(z[1], 0);
+    EXPECT_DOUBLE_EQ(z[2], 20);
+
+    const auto product = A * x;
+    Arr y{4, 5, 6};
+    MultiplyAdd(-2, A, x, 0.5, y, z);
+    EXPECT_EQ(storage, z.data());
+    EXPECT_DOUBLE_EQ(z[0], 0);
+    EXPECT_DOUBLE_EQ(z[1], 2.5);
+    EXPECT_DOUBLE_EQ(z[2], -37);
+    MultiplyAdd(-2, A, x, 0.5, y, y);
+    for (St i = 0; i < A.size_i(); ++i) {
+        EXPECT_DOUBLE_EQ(y[i], z[i]);
+    }
+    A.mult(x, z);
+    for (St i = 0; i < A.size_i(); ++i) {
+        EXPECT_DOUBLE_EQ(product[i], z[i]);
+    }
+}
+
 
 TEST(matrxi_sparse, matrix){
     typedef MatrixSCO_<double> MatSCO;

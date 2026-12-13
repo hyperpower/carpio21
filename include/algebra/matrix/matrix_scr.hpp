@@ -12,6 +12,7 @@
 #include "algebra/array/array_list.hpp"
 #include "algebra/array/array_list_v.hpp"
 #include "matrix.hpp"
+#include <type_traits>
 
 namespace carpio {
 
@@ -28,6 +29,7 @@ class MatrixSCR_ {
 public:
 	typedef VALUE Vt;
 	typedef MatrixSCR_<VALUE> Self;
+	using Arr = ArrayListV_<Vt>;
 private:
 	ArrayListV_<Vt> val_;       // data values (nz_ elements)
 	ArrayListV_<St> rowptr_;    // row_ptr     (dim_[0]+1 elements)
@@ -259,18 +261,32 @@ public:
 		return 0.0;
 	}
 
-	ArrayListV_<Vt> operator*(const ArrayListV_<Vt> &x) const {
-		St M = dim_[0];
-		St N = dim_[1];
-		//  Check for compatible dimensions:
-		ASSERT(x.size() == N);
+	Vt row_dot(St i, const Arr& x) const {
+		ASSERT(i < size_i() && x.size() == size_j());
+		Vt sum{};
+		for (St j = rowptr_[i]; j < rowptr_[i + 1]; ++j) {
+			sum += x[colind_[j]] * val_[j];
+		}
+		return sum;
+	}
 
-		ArrayListV_<Vt> res(M);
-#pragma omp parallel for
-		for (int i = 0; i < M; ++i) {
-			for (St j = rowptr_[i]; j < rowptr_[i + 1]; ++j) {
-				res[i] += x[colind_[j]] * val_[j];
-			}
+	// Overwrite a preallocated result distinct from x.
+	// In a parallel region, all threads must pass the same vectors.
+	void mult(const Arr& x, Arr& res) const {
+		ASSERT(x.size() == size_j() && res.size() == size_i());
+		ASSERT(&x != &res);
+		const auto rows = static_cast<ptrdiff_t>(size_i());
+#pragma omp for schedule(static)
+		for (ptrdiff_t i = 0; i < rows; ++i) {
+			res[i] = row_dot(i, x);
+		}
+	}
+
+	Arr operator*(const Arr& x) const {
+		Arr res(size_i());
+#pragma omp parallel
+		{
+			mult(x, res);
 		}
 		return res;
 	}
@@ -381,6 +397,23 @@ public:
 		}
 	}
 };
+
+// Compute z = alpha * A * x + beta * y in one pass.
+// The preallocated output may alias y, but must be distinct from x.
+// In a parallel region, all threads must pass the same operands.
+template<class V>
+void MultiplyAdd(std::type_identity_t<V> alpha, const MatrixSCR_<V>& A,
+                 const ArrayListV_<V>& x, std::type_identity_t<V> beta,
+                 const ArrayListV_<V>& y, ArrayListV_<V>& z) {
+	ASSERT(x.size() == A.size_j());
+	ASSERT(y.size() == A.size_i() && z.size() == A.size_i());
+	ASSERT(&x != &z);
+	const auto rows = static_cast<ptrdiff_t>(A.size_i());
+#pragma omp for schedule(static)
+	for (ptrdiff_t i = 0; i < rows; ++i) {
+		z[i] = alpha * A.row_dot(i, x) + beta * y[i];
+	}
+}
 
 }
 // This is the end of namespace

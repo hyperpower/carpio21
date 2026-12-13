@@ -6,6 +6,7 @@ include(${CMAKE_CURRENT_LIST_DIR}/../cmake/ExampleCommonSetup.cmake)
 cmake_policy(SET CMP0074 NEW)
 
 option(ENABLE_OPENMP "Enable openmp" ON)
+carpio_setup_example(TARGET main)
 if(ENABLE_OPENMP)
     message(STATUS "========== LOOKING FOR OPENMP ==========")
     if(APPLE)
@@ -23,17 +24,19 @@ if(ENABLE_OPENMP)
         endif()
     endif()
 
-    find_package(OpenMP REQUIRED)
-    if(OPENMP_FOUND)
-        set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${OpenMP_C_FLAGS}")
-        set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${OpenMP_CXX_FLAGS}")
-        add_definitions(-DOPENMP)
+    find_package(OpenMP REQUIRED COMPONENTS CXX)
+    target_link_libraries(main PRIVATE OpenMP::OpenMP_CXX)
+    target_compile_definitions(main PRIVATE OPENMP)
+    if(APPLE)
+        target_include_directories(main PRIVATE "/opt/homebrew/opt/libomp/include/")
     endif()
-endif()
 
-carpio_setup_example(TARGET main)
-
-if(APPLE)
-    include_directories("/opt/homebrew/opt/libomp/include/")
-    target_link_libraries(main PUBLIC OpenMP::OpenMP_CXX)
+    carpio_setup_example(TARGET main_serial)
+    add_custom_target(compare
+        COMMAND main_serial --benchmark
+        COMMAND main --benchmark
+        DEPENDS main_serial main
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        VERBATIM
+    )
 endif()

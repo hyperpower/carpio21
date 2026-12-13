@@ -5,6 +5,7 @@ set(This Structure)
 include_directories(${PROJECT_SOURCE_DIR}/include)
 
 set(Sources
+    test_vertex_intersection.cpp
     # test_bc_2d.cpp
     # test_sgrid_io.cpp
     # test_sorder.cpp
