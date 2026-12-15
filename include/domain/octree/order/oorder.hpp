@@ -2,23 +2,15 @@
 #define _O_ORDER_HPP_
 
 #include "domain/octree/octree_define.hpp"
+#include "domain/base/base_field.hpp"
 
-#include <type_traits>
-#include <utility>
+#include <memory>
+#include <stdexcept>
 #include <vector>
 
 namespace carpio {
 
 struct OOrderTag : public OctreeTag, public OrderBaseTag {};
-
-template<class T, class = void>
-struct HasIdx : std::false_type {};
-
-template<class T>
-struct HasIdx<T, std::void_t<decltype(std::declval<const T&>().idx())>>
-    : std::bool_constant<
-          std::is_convertible_v<decltype(std::declval<const T&>().idx()), St>
-      > {};
 
 template<class GRID, class GHOST, class LOCTAG>
 class OOrder_ : public OrderBase_<GRID::Dim, LOCTAG> {
@@ -44,6 +36,7 @@ public:
 protected:
     spGrid _grid;
     spGhost _ghost;
+    St _revision = 0;
 
 public:
     OOrder_() {
@@ -78,7 +71,11 @@ public:
     }
 
     virtual St get_order(const_pNode) const {
-        return 0;
+        throw std::logic_error("Octree order lookup is not implemented");
+    }
+
+    St revision() const {
+        return _revision;
     }
 
     const Grid& grid() const {

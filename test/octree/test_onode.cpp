@@ -18,7 +18,7 @@ TEST(onode, initial){
     NonUniformNode2 node;
 
     EXPECT_EQ(node.father, nullptr);
-    EXPECT_EQ(node.root_idx(), 0);
+    EXPECT_EQ(node.root_xyz_idx(), 0);
 
     for (St i = 0; i < NonUniformNode2::NumChildren; ++i) {
         EXPECT_EQ(node.child[i], nullptr);
@@ -31,14 +31,14 @@ TEST(onode, initial){
 TEST(onode, child_ownership){
 
     NonUniformNode2 node;
-    node.set_root_idx(12);
+    node.set_root_xyz_idx(12);
     node.set_child(NonUniformNode2::Idx::_PP_, new NonUniformNode2());
 
     ASSERT_TRUE(node.has_child(NonUniformNode2::Idx::_PP_));
     EXPECT_TRUE(node.has_child());
     EXPECT_FALSE(node.is_leaf());
     EXPECT_EQ(node.child[NonUniformNode2::Idx::_PP_]->father, &node);
-    EXPECT_EQ(node.child[NonUniformNode2::Idx::_PP_]->root_idx(), 12);
+    EXPECT_EQ(node.child[NonUniformNode2::Idx::_PP_]->root_xyz_idx(), 12);
 
     node.delete_child(NonUniformNode2::Idx::_PP_);
 
@@ -50,7 +50,7 @@ TEST(onode, child_ownership){
 TEST(onode, construct_child_node){
 
     NonUniformNode2 root;
-    root.set_root_idx(7);
+    root.set_root_xyz_idx(7);
     NonUniformCell2 cell(1.0, 0.25, 2.0, 0.25);
     NonUniformNode2 child(NonUniformNode2::Idx::_PP_, &root, cell, 3.0);
 
@@ -60,7 +60,7 @@ TEST(onode, construct_child_node){
     EXPECT_DOUBLE_EQ(child.cell.get(_C_, _X_), 1.0);
     EXPECT_DOUBLE_EQ(child.cell.get(_C_, _Y_), 2.0);
     EXPECT_DOUBLE_EQ(child.data, 3.0);
-    EXPECT_EQ(child.root_idx(), 7);
+    EXPECT_EQ(child.root_xyz_idx(), 7);
     for (St i = 0; i < NonUniformNode2::NumChildren; ++i) {
         EXPECT_EQ(child.child[i], nullptr);
     }
@@ -101,7 +101,7 @@ TEST(onode, exposes_morton_code){
 TEST(onode, new_child_from_parent_cell){
 
     UniformNode2 node;
-    node.set_root_idx(21);
+    node.set_root_xyz_idx(21);
     node.cell = UniformCell2(1.0, 0.0, 0.0);
     node.data = 7.0;
 
@@ -110,7 +110,7 @@ TEST(onode, new_child_from_parent_cell){
     ASSERT_TRUE(node.has_child(UniformNode2::Idx::_PP_));
     auto child = node.child[UniformNode2::Idx::_PP_];
     EXPECT_EQ(child->father, &node);
-    EXPECT_EQ(child->root_idx(), 21);
+    EXPECT_EQ(child->root_xyz_idx(), 21);
     EXPECT_DOUBLE_EQ(child->data, node.data);
     EXPECT_DOUBLE_EQ(child->cell.get(_C_, _X_), 0.5);
     EXPECT_DOUBLE_EQ(child->cell.get(_C_, _Y_), 0.5);
@@ -130,7 +130,7 @@ TEST(onode, new_child_from_parent_cell){
 TEST(onode, new_full_children_from_parent_cell){
 
     UniformNode2 node;
-    node.set_root_idx(33);
+    node.set_root_xyz_idx(33);
     node.cell = UniformCell2(2.0, 1.0, 1.0);
     node.data = 7.0;
 
@@ -146,7 +146,7 @@ TEST(onode, new_full_children_from_parent_cell){
         ASSERT_TRUE(node.has_child(i));
         auto child = node.child[i];
         EXPECT_EQ(child->father, &node);
-        EXPECT_EQ(child->root_idx(), 33);
+        EXPECT_EQ(child->root_xyz_idx(), 33);
         EXPECT_TRUE(child->is_leaf());
         EXPECT_DOUBLE_EQ(child->data, node.data);
         EXPECT_DOUBLE_EQ(child->cell.get(_C_, _X_), expected_x[i]);
@@ -525,4 +525,23 @@ TEST(onode, find_face_neighbor_climbs_to_common_ancestor_3d_z_direction){
 
     EXPECT_EQ(lower_parent->child[NonUniformNode3::Idx::_PMM_]->find_neighbor(_ZP_),
               upper_parent->child[NonUniformNode3::Idx::_MMM_]);
+}
+
+TEST(onode, order_index_is_independent_of_position_and_not_copied) {
+    UniformNode2 node;
+    EXPECT_EQ(node.order_idx(), std::numeric_limits<St>::max());
+    EXPECT_FALSE(node.has_order_idx());
+    node.set_root_xyz_idx(17);
+    node.set_order_idx(3);
+    EXPECT_TRUE(node.has_order_idx());
+    EXPECT_EQ(node.order_idx(), 3u);
+    EXPECT_EQ(node.root_xyz_idx(), 17u);
+    EXPECT_EQ(node.idx(), 0u);
+    UniformNode2 copy(node);
+    EXPECT_FALSE(copy.has_order_idx());
+    copy.set_order_idx(1);
+    copy = node;
+    EXPECT_FALSE(copy.has_order_idx());
+    node.reset_order_idx();
+    EXPECT_EQ(node.order_idx(), UniformNode2::InvalidIdx);
 }

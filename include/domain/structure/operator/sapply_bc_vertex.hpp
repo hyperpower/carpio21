@@ -435,7 +435,7 @@ typename FIELD::ValueType _GetBoundaryIntersectionExp(
     Vt time)
 {
     using Exp = typename FIELD::ValueType;
-    using BC = BoundaryCondition;
+    using BC  = BoundaryCondition;
     const auto& grid = field.grid();
     auto boundary = idxg;
     auto interior = idxg;

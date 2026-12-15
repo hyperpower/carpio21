@@ -386,6 +386,17 @@ public:
 		return _hd[axes];
 	}
 
+	Self make_sub_cell(const St& idx) const {
+		ASSERT(idx < NumVertexes);
+		Self sub;
+		for (St d = 0; d < Dim; ++d) {
+			sub._hd[d] = _hd[d] * 0.5;
+			const bool positive = ((idx >> d) & 1) != 0;
+			sub._center[d] = _center[d] + (positive ? sub._hd[d] : -sub._hd[d]);
+		}
+		return sub;
+	}
+
 	inline vt volume() const {
 		vt res = 1.0;
 		for (St i = 0; i < Dim; ++i) {

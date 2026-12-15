@@ -76,6 +76,8 @@ This folder include all the examples for Carpio project.
    
    3-2-1 :white_check_mark: Octree Field Definition
 
+   3-2-2 :construction: [Octree Face](3-2-2-octree_face/)
+
 ### :four: Equation
 
 #### 4-1 Convection

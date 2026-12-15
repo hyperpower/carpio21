@@ -7,6 +7,7 @@
 #include "onode_iterator.hpp"
 #include "domain/octree/order/morton.hpp"
 #include <functional>
+#include <limits>
 #include <ranges>
 
 #include <math.h>
@@ -139,6 +140,7 @@ public:
     static const St NumVertexes = (DIM == 3) ? 8 : (DIM + DIM);
     static const St NumNeighbors = NumNeighborDirections<DIM>();
     static const St NumChildren = NumVertexes;
+    static constexpr St InvalidIdx = std::numeric_limits<St>::max();
 
     typedef ONodeIdx<DIM> Idx;
 
@@ -173,7 +175,8 @@ public:
 
 protected:
     MortonCode _code;
-    St _root_idx;
+    St _root_xyz_idx;
+    St _order_idx = InvalidIdx;
 public:
     pNode father;
     pNode child[NumChildren];
@@ -187,7 +190,7 @@ public:
      */
     ONode_() :
         _code(),
-        _root_idx(0),
+        _root_xyz_idx(0),
         father(nullptr),
         cell(),
         data()
@@ -202,7 +205,7 @@ public:
 
     ONode_(St idx, pNode f, const Cell& c, const Data& d) :
         _code(),
-        _root_idx(f == nullptr ? 0 : f->_root_idx),
+        _root_xyz_idx(f == nullptr ? 0 : f->_root_xyz_idx),
         father(f),
         cell(c),
         data(d)
@@ -230,7 +233,7 @@ public:
 
     ONode_(const Self& s) :
         _code(s._code),
-        _root_idx(s._root_idx),
+        _root_xyz_idx(s._root_xyz_idx),
         father(nullptr),
         cell(s.cell),
         data(s.data)
@@ -255,7 +258,8 @@ public:
 
         clear_children();
         _code = s._code;
-        _root_idx = s._root_idx;
+        _root_xyz_idx = s._root_xyz_idx;
+        reset_order_idx();
         father = nullptr;
         cell   = s.cell;
         data   = s.data;
@@ -270,8 +274,24 @@ public:
         return *this;
     }
 
-    St root_idx() const {
-        return _root_idx;
+    St root_xyz_idx() const {
+        return _root_xyz_idx;
+    }
+
+    St order_idx() const {
+        return _order_idx;
+    }
+
+    void set_order_idx(St idx) {
+        _order_idx = idx;
+    }
+
+    bool has_order_idx() const {
+        return _order_idx != InvalidIdx;
+    }
+
+    void reset_order_idx() {
+        _order_idx = InvalidIdx;
     }
 
     St level() const {
@@ -334,11 +354,11 @@ public:
         }
     }
 
-    void set_root_idx(St idx) {
-        _root_idx = idx;
+    void set_root_xyz_idx(St idx) {
+        _root_xyz_idx = idx;
         for (St i = 0; i < NumChildren; ++i) {
             if (child[i] != nullptr) {
-                child[i]->set_root_idx(idx);
+                child[i]->set_root_xyz_idx(idx);
             }
         }
     }
@@ -400,9 +420,10 @@ public:
         delete_child(idx);
         child[idx] = pn;
         if (pn != nullptr) {
+            reset_order_idx();
             pn->father = this;
             pn->_reset_code_from_parent(idx);
-            pn->set_root_idx(this->_root_idx);
+            pn->set_root_xyz_idx(this->_root_xyz_idx);
         }
     }
 
@@ -423,10 +444,18 @@ public:
     }
 
     const_pNode find_neighbor(const DirectionCode& d) const {
+        return find_neighbor(d, [](const_pNode root, DirectionCode dir) {
+            return root->get_neighbor(dir);
+        });
+    }
+
+    // Only the root lookup depends on whether grid links have been built.
+    template<class RootLookup>
+    const_pNode find_neighbor(const DirectionCode& d, const RootLookup& lookup) const {
         if (!IsValidNeighborDirection<Dim>(d)) {
             return nullptr;
         }
-        return _find_neighbor(this, d);
+        return _find_neighbor(this, d, lookup);
     }
 
     pNode get_neighbor(const DirectionCode& d) {
@@ -480,11 +509,13 @@ public:
 
 
 protected:
-    const_pNode _find_neighbor(const_pNode pnode, const DirectionCode& d) const {
+    template<class RootLookup>
+    const_pNode _find_neighbor(const_pNode pnode, const DirectionCode& d,
+                               const RootLookup& lookup) const {
         ASSERT(pnode != nullptr);
         ASSERT(IsValidNeighborDirection<Dim>(d));
         if (pnode->is_root()) {
-            return pnode->neighbor[NeighborDirectionInOrder<Dim>(d)];
+            return lookup(pnode, d);
         }
 
         const St mask = HI(d);
@@ -496,7 +527,7 @@ protected:
         }
 
         const_pNode coarse_neighbor = _find_neighbor(
-            pnode->father, ToDirectionCode(coarse_mask, d));
+            pnode->father, ToDirectionCode(coarse_mask, d), lookup);
         if (coarse_neighbor == nullptr) {
             return nullptr;
         }
@@ -512,6 +543,7 @@ protected:
         ASSERT(idx < NumChildren);
         ASSERT(father != nullptr);
 
+        reset_order_idx();
         _code = father->_code;
         _code.append(idx);
         for (St i = 0; i < NumChildren; ++i) {

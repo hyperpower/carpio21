@@ -8,11 +8,14 @@
 #include "ocell.hpp"
 #include "ogrid_root_iterator.hpp"
 #include "ogrid_node_iterator.hpp"
+#include "oface_iterator.hpp"
 
 #include <array>
 #include <cmath>
 #include <functional>
+#include <memory>
 #include <ranges>
+#include <stdexcept>
 #include <vector>
 
 
@@ -56,12 +59,16 @@ public:
     using node_iterator = OGridNodeIterator_<Self, Node, pNode, Node&>;
     using const_node_iterator = OGridNodeIterator_<const Self, Node, const_pNode, const Node&>;
     using RootType = OGridRootIteratorType;
+    using Face = OFace_<Self>;
+    using face_iterator = OFaceIterator_<Self>;
     using NodeType = ONodeIteratorType;
 
 protected:
 
     std::array<St, Dim> _len;
     std::vector<Node> _roots;
+    using CenterOrder = OrderBase_<Dim, CenterTag>;
+    std::weak_ptr<CenterOrder> _center_order;
 
 public:
     /*
@@ -86,6 +93,18 @@ public:
 
     OGrid_(const Self&) = delete;
     Self& operator=(const Self&) = delete;
+
+    void check_center_order(const CenterOrder* order) const {
+        if (auto current = _center_order.lock(); current && current.get() != order) {
+            throw std::invalid_argument("Center fields on a grid must share one order");
+        }
+    }
+
+    // Fields own the order, which in turn owns the grid.
+    void bind_center_order(const std::shared_ptr<CenterOrder>& order) {
+        check_center_order(order.get());
+        _center_order = order;
+    }
 
     St size() const {
         St res = 1;
@@ -154,6 +173,14 @@ public:
 
     const_iterator cend() const {
         return const_iterator(this, size());
+    }
+
+    auto faces() const {
+        return std::ranges::subrange(face_iterator(*this), face_iterator());
+    }
+
+    auto faces(const_pNode owner) const {
+        return std::ranges::subrange(face_iterator(*this, owner), face_iterator());
     }
 
     auto roots(RootType type = RootType::INTERIOR) {
@@ -249,17 +276,10 @@ public:
         if (node == nullptr) {
             return nullptr;
         }
-        ASSERT(node->is_root());
-        if (!node->is_root()) {
-            return nullptr;
-        }
-        if (!IsValidNeighborDirection<Dim>(d)) {
-            return nullptr;
-        }
-        ASSERT(node->root_idx() < storage_size());
-        return _find_neighbor(
-            _storage_1d_idx_to_storage_indices(node->root_idx()),
-            d);
+        return node->find_neighbor(d, [this](const_pNode root, DirectionCode dir) {
+            ASSERT(root->root_xyz_idx() < storage_size());
+            return _find_neighbor(_storage_1d_idx_to_storage_indices(root->root_xyz_idx()), dir);
+        });
     }
 
     void connect_neighbors() {
@@ -411,7 +431,7 @@ protected:
 
     void _set_root_indices() {
         for (St i = 0; i < _roots.size(); ++i) {
-            _roots[i].set_root_idx(i);
+            _roots[i].set_root_xyz_idx(i);
         }
     }
 
@@ -443,11 +463,11 @@ protected:
 template<class GRID>
 bool IsNodeInGrid(const typename GRID::Node& node, const GRID& grid) {
     const auto& root = node.find_root();
-    const St root_idx = root.root_idx();
-    if (root_idx >= grid.storage_size()) {
+    const St root_xyz_idx = root.root_xyz_idx();
+    if (root_xyz_idx >= grid.storage_size()) {
         return false;
     }
-    return &root == grid.root_node_1d_storage_index(root_idx);
+    return &root == grid.root_node_1d_storage_index(root_xyz_idx);
 }
 
 }// <- End namespace carpio

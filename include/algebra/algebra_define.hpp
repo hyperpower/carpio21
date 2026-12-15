@@ -22,6 +22,26 @@
 
 namespace carpio {
 
+template<class A, class B>
+concept Addable = requires(const A& a, const B& b) {
+    a + b;
+};
+
+template<class A, class B>
+concept Subtractable = requires(const A& a, const B& b) {
+    a - b;
+};
+
+template<class A, class B>
+concept Multipliable = requires(const A& a, const B& b) {
+    a * b;
+};
+
+template<class A, class B>
+concept Divisible = requires(const A& a, const B& b) {
+    a / b;
+};
+
 template<class NUM>
 inline NUM DefaultTolerance() {
     if constexpr (std::is_floating_point<NUM>::value) {

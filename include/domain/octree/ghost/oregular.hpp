@@ -81,7 +81,7 @@ public:
         }
 
         const auto& root = node->find_root();
-        auto indices = this->grid().storage_1d_idx_to_indices(root.root_idx());
+        auto indices = this->grid().storage_1d_idx_to_indices(root.root_xyz_idx());
 
         for (St d = 0; d < Dim; ++d) {
             Idx res = indices.value(d);
@@ -104,7 +104,7 @@ public:
             return false;
         }
 
-        const_pNode neighbor = node->find_neighbor(dir);
+        const_pNode neighbor = this->grid().find_neighbor(node, dir);
         return neighbor != nullptr && is_ghost(neighbor);
     }
 
@@ -122,7 +122,7 @@ public:
         ASSERT(a < Dim);
 
         const auto& root = gnode->find_root();
-        auto indices = this->grid().storage_1d_idx_to_indices(root.root_idx());
+        auto indices = this->grid().storage_1d_idx_to_indices(root.root_xyz_idx());
         Idx res = indices.value(a);
         if (res < 0) {
             return static_cast<int>(a * 2);

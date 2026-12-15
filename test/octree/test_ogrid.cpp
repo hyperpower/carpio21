@@ -84,7 +84,7 @@ void CheckForest(OctreeGrid<Dim>& grid) {
         CheckNodeOrder(view.roots(scope), roots);
         auto range = grid.roots(scope);
         for (auto it = range.begin(); it != range.end(); ++it) {
-            EXPECT_EQ(it.indices(), grid.storage_1d_idx_to_indices(it->root_idx()));
+            EXPECT_EQ(it.indices(), grid.storage_1d_idx_to_indices(it->root_xyz_idx()));
         }
         for (auto mode : {NodeMode::ALL, NodeMode::LEAF, NodeMode::INTERNAL,
                           NodeMode::CHILD, NodeMode::LEVEL, NodeMode::TRUNCATED_LEAF}) {
@@ -100,7 +100,7 @@ void CheckForest(OctreeGrid<Dim>& grid) {
             for (auto it = nodes.begin(); it != nodes.end(); ++it) {
                 typename OctreeGrid<Dim>::const_node_iterator cit = it;
                 EXPECT_EQ(&cit.root(), &it->find_root());
-                EXPECT_EQ(cit.root_indices(), grid.storage_1d_idx_to_indices(it->root_idx()));
+                EXPECT_EQ(cit.root_indices(), grid.storage_1d_idx_to_indices(it->root_xyz_idx()));
                 EXPECT_EQ(&*cit, &*it);
             }
         }
@@ -225,7 +225,7 @@ TEST(ogrid, constructs_padded_tree_array_1d){
     EXPECT_EQ(grid.size(), 5);
     ASSERT_NE(grid.root_node(0), nullptr);
     EXPECT_TRUE(grid.root_node(0)->is_root());
-    EXPECT_EQ(grid.root_node(0)->root_idx(), grid.to_1d_storage_idx(0));
+    EXPECT_EQ(grid.root_node(0)->root_xyz_idx(), grid.to_1d_storage_idx(0));
 }
 
 TEST(ogrid, constructs_padded_tree_array_2d){
@@ -238,7 +238,7 @@ TEST(ogrid, constructs_padded_tree_array_2d){
     EXPECT_EQ(grid.size(), 12);
     ASSERT_NE(grid.root_node(0, 0), nullptr);
     EXPECT_TRUE(grid.root_node(0, 0)->is_root());
-    EXPECT_EQ(grid.root_node(0, 0)->root_idx(), grid.to_1d_storage_idx(0, 0));
+    EXPECT_EQ(grid.root_node(0, 0)->root_xyz_idx(), grid.to_1d_storage_idx(0, 0));
 }
 
 TEST(ogrid, accesses_root_node_by_1d_index_2d){
@@ -309,8 +309,8 @@ TEST(ogrid, iterates_interior_root_nodes_2d){
         const auto j = Int(count / grid.size_i());
         EXPECT_EQ(it.indices(), OctreeGrid2::Indices(i, j));
         EXPECT_EQ(&node, grid.root_node_1d_index(count));
-        EXPECT_EQ(node.root_idx(), grid.to_1d_storage_idx(i, j));
-        EXPECT_NE(node.root_idx(), grid.to_1d_storage_idx(-1, -1));
+        EXPECT_EQ(node.root_xyz_idx(), grid.to_1d_storage_idx(i, j));
+        EXPECT_NE(node.root_xyz_idx(), grid.to_1d_storage_idx(-1, -1));
         ++count;
     }
     EXPECT_EQ(count, grid.size());
@@ -363,8 +363,8 @@ TEST(ogrid, for_each_root_visits_only_interior_root_nodes){
     grid.for_each_root([&](OctreeGrid2::ref_Node node) {
         const auto expected = grid.root_node_1d_index(count);
         EXPECT_EQ(&node, expected);
-        EXPECT_GE(node.root_idx(), grid.to_1d_storage_idx(0, 0));
-        EXPECT_LE(node.root_idx(), grid.to_1d_storage_idx(2, 3));
+        EXPECT_GE(node.root_xyz_idx(), grid.to_1d_storage_idx(0, 0));
+        EXPECT_LE(node.root_xyz_idx(), grid.to_1d_storage_idx(2, 3));
         EXPECT_NE(&node, grid.root_node(-1, -1));
         EXPECT_NE(&node, grid.root_node(3, 4));
         ++count;
@@ -393,7 +393,7 @@ TEST(ogrid, iterates_interior_root_nodes_3d){
         const auto k = Int(count / ij_size);
         EXPECT_EQ(it.indices(), OctreeGrid3::Indices(i, j, k));
         EXPECT_EQ(&(*it), grid.root_node_1d_index(count));
-        EXPECT_EQ(it->root_idx(), grid.to_1d_storage_idx(i, j, k));
+        EXPECT_EQ(it->root_xyz_idx(), grid.to_1d_storage_idx(i, j, k));
         ++count;
     }
     EXPECT_EQ(count, grid.size());
@@ -467,7 +467,7 @@ TEST(ogrid, connects_root_neighbors_2d){
     root->set_child(OctreeGrid2::Node::Idx::_PP_, new OctreeGrid2::Node());
     auto child = root->child[OctreeGrid2::Node::Idx::_PP_];
     ASSERT_NE(child, nullptr);
-    EXPECT_EQ(child->root_idx(), root->root_idx());
+    EXPECT_EQ(child->root_xyz_idx(), root->root_xyz_idx());
 
     grid.connect_neighbors();
 
@@ -933,7 +933,7 @@ TEST(ogrid, constructs_padded_tree_array_3d){
     EXPECT_EQ(grid.size(), 24);
     ASSERT_NE(grid.root_node(0, 0, 0), nullptr);
     EXPECT_TRUE(grid.root_node(0, 0, 0)->is_root());
-    EXPECT_EQ(grid.root_node(0, 0, 0)->root_idx(), grid.to_1d_storage_idx(0, 0, 0));
+    EXPECT_EQ(grid.root_node(0, 0, 0)->root_xyz_idx(), grid.to_1d_storage_idx(0, 0, 0));
 }
 
 TEST(ogrid, accesses_root_node_by_1d_index_3d){

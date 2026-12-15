@@ -2,8 +2,10 @@
 #define _O_FIELD_HPP_
 
 #include "domain/base/base_field.hpp"
+#include "domain/octree/octree_define.hpp"
 
 #include <memory>
+#include <stdexcept>
 #include <utility>
 
 namespace carpio {
@@ -21,7 +23,7 @@ public:
     using Grid = GRID;
     using Ghost = GHOST;
     using Order = ORDER;
-    using Index = typename Grid::const_pNode;
+    using cpNode = typename Grid::const_pNode;
     using spGrid = std::shared_ptr<Grid>;
     using spGhost = std::shared_ptr<Ghost>;
     using spOrder = std::shared_ptr<Order>;
@@ -33,10 +35,34 @@ public:
     const Ghost& ghost() const { return *_spghost; }
     const Order& order() const { return *_sporder; }
 
+    void _check_revision() const {
+        if (_revision != order().revision()) {
+            throw std::logic_error("Reset the field after rebuilding its order");
+        }
+    }
+
+    St _index(cpNode node) const {
+        _check_revision();
+        return order().get_order(node);
+    }
+
 protected:
     spGrid _spgrid;
     spGhost _spghost;
     spOrder _sporder;
+    // Order revision used to initialize this field's storage.
+    St _revision = 0;
+
+    void _sync_revision() {
+        _revision = order().revision();
+    }
+
+    void _check_index(St idx) const {
+        _check_revision();
+        if (idx >= order().size()) {
+            throw std::out_of_range("Field index out of range");
+        }
+    }
 };
 
 }

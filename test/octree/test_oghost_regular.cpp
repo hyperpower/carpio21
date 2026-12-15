@@ -56,7 +56,7 @@ TEST(oghost_regular, foreach_root_visits_all_ghost_roots_2d) {
 
     std::vector<OctreeGrid2::Indices> visited;
     ghost.for_each_root([&visited, &grid](OctreeGrid2::ref_Node node) {
-        visited.push_back(grid->storage_1d_idx_to_indices(node.root_idx()));
+        visited.push_back(grid->storage_1d_idx_to_indices(node.root_xyz_idx()));
     });
 
     EXPECT_EQ(visited.size(), 18);

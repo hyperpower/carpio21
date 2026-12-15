@@ -119,11 +119,11 @@ storage index 写入节点自身：
 
    void _set_root_indices() {
        for (St i = 0; i < _roots.size(); ++i) {
-           _roots[i].set_root_idx(i);
+           _roots[i].set_root_xyz_idx(i);
        }
    }
 
-这个 ``root_idx`` 后续会被邻居查找和 ``IsNodeInGrid`` 使用。
+这个 ``root_xyz_idx`` 后续会被邻居查找和 ``IsNodeInGrid`` 使用。
 
 
 索引映射
