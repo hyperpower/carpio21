@@ -26,8 +26,8 @@ public:
 protected:
     pointer _root;
     pointer _node;
-    ONodeIteratorType _type = ONodeIteratorType::ALL;
     St _level = 0;
+    ONodeIteratorType _type = ONodeIteratorType::ALL;
 
 public:
     ONodeIterator_() :

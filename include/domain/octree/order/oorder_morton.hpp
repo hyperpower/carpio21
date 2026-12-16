@@ -5,7 +5,6 @@
 #include "oorder.hpp"
 
 #include <algorithm>
-#include <type_traits>
 #include <vector>
 
 namespace carpio {
@@ -43,9 +42,6 @@ public:
         if (!this->_grid || !this->_ghost || !this->ghost().has_grid()
             || &this->ghost().grid() != this->_grid.get()) {
             throw std::invalid_argument("Morton order requires a matching grid and ghost");
-        }
-        if constexpr (std::is_same_v<LOCTAG, CenterTag>) {
-            this->grid().check_center_order(this);
         }
         ++this->_revision;
         _build_order_vector();

@@ -13,9 +13,7 @@
 #include <array>
 #include <cmath>
 #include <functional>
-#include <memory>
 #include <ranges>
-#include <stdexcept>
 #include <vector>
 
 
@@ -67,8 +65,6 @@ protected:
 
     std::array<St, Dim> _len;
     std::vector<Node> _roots;
-    using CenterOrder = OrderBase_<Dim, CenterTag>;
-    std::weak_ptr<CenterOrder> _center_order;
 
 public:
     /*
@@ -93,18 +89,6 @@ public:
 
     OGrid_(const Self&) = delete;
     Self& operator=(const Self&) = delete;
-
-    void check_center_order(const CenterOrder* order) const {
-        if (auto current = _center_order.lock(); current && current.get() != order) {
-            throw std::invalid_argument("Center fields on a grid must share one order");
-        }
-    }
-
-    // Fields own the order, which in turn owns the grid.
-    void bind_center_order(const std::shared_ptr<CenterOrder>& order) {
-        check_center_order(order.get());
-        _center_order = order;
-    }
 
     St size() const {
         St res = 1;

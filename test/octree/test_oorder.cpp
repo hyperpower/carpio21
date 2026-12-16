@@ -183,8 +183,8 @@ TEST(ofield_center, shares_order_and_resets_storage_after_rebuild) {
     Field a(grid, ghost, order);
     Field b(grid, ghost, order);
     EXPECT_EQ(&a.order(), &b.order());
-    EXPECT_THROW(Field(grid, ghost, other), std::invalid_argument);
-    EXPECT_THROW(other->rebuild(), std::invalid_argument);
+    EXPECT_NO_THROW(Field(grid, ghost, other));
+    EXPECT_NO_THROW(other->rebuild());
     for (auto node : *order) {
         a(node) = order->get_order(node) + 1.0;
     }

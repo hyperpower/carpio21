@@ -32,22 +32,20 @@ public:
     using cpNode = typename Base::cpNode;
     using ValueType = typename Base::ValueType;
     using Arr = ArrayListV_<ValueType>;
-    using FunXYZ_Value = std::function<ValueType(Vt, Vt, Vt)>;
+    using FunXYZ_Value  = std::function<ValueType(Vt, Vt, Vt)>;
     using FunXYZT_Value = std::function<ValueType(Vt, Vt, Vt, Vt)>;
-    using spGrid = typename Base::spGrid;
+    using spGrid  = typename Base::spGrid;
     using spGhost = typename Base::spGhost;
     using spOrder = typename Base::spOrder;
 
 protected:
     Arr _arr;
-
 public:
     OFieldCenter_(spGrid grid, spGhost ghost, spOrder order) :
         Base(grid, ghost, order) {
         if (!grid || !ghost || !order || order->spgrid() != grid || order->spghost() != ghost) {
             throw std::invalid_argument("Center field requires the order's grid and ghost");
         }
-        grid->bind_center_order(order);
         reset();
     }
 
@@ -61,7 +59,7 @@ public:
         return *this;
     }
 
-    OFieldCenter_(Self&&) = default;
+    OFieldCenter_(Self&&)   = default;
     Self& operator=(Self&&) = default;
 
     // Reinitialize values explicitly after rebuilding the shared order.

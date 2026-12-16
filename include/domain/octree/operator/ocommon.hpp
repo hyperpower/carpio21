@@ -22,8 +22,11 @@ void ForEach(FIELD& field, FUN&& fun) {
     }
 }
 
-template<class FIELD, St DIM = FIELD::Dim, class VT = typename FIELD::ValueType,
-         class GRID = typename FIELD::Grid, class GHOST = typename FIELD::Ghost,
+template<class FIELD, 
+         St DIM = FIELD::Dim, 
+         class VT = typename FIELD::ValueType,
+         class GRID  = typename FIELD::Grid, 
+         class GHOST = typename FIELD::Ghost,
          class ORDER = typename FIELD::Order>
 class OOperatorCommon_ {
 public:

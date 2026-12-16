@@ -24,7 +24,7 @@ public:
 
     OFaceIterator_() = default;
 
-    // Interior faces are owned by the cell on the negative side of the axis.
+    // Each interior face is visited once, with its normal along the negative axis.
     explicit OFaceIterator_(const GRID& grid) : _grid(&grid) {
         auto leaves = grid.nodes(ONodeIteratorType::LEAF);
         _leaf = leaves.begin();
@@ -124,7 +124,7 @@ private:
                 if (!neighbor) continue;
                 // A missing child in a partial tree can yield its internal parent.
                 if (neighbor->level() < _owner->level() && !neighbor->is_leaf()) continue;
-                if (!_local && FaceDirection(dir).orientation == _M_ && !_is_ghost(neighbor)) {
+                if (!_local && FaceDirection(dir).orientation == _P_ && !_is_ghost(neighbor)) {
                     continue;
                 }
                 _collect(neighbor, Opposite(dir));

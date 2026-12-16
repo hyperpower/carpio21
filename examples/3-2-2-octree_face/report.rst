@@ -9,8 +9,9 @@ is a ghost cell.
 Face traversal
 --------------
 
-Use ``grid.faces()`` to visit each interior face once and include the
-physical boundary. Use ``grid.faces(node)`` to visit all faces of one
+Use ``grid.faces()`` to visit each interior face once with its normal
+pointing along the negative coordinate axis. Physical boundary faces
+retain their outward normals. Use ``grid.faces(node)`` to visit all faces of one
 interior leaf with outward normals.
 
 Where a coarse cell meets several finer cells, each fine leaf touching
