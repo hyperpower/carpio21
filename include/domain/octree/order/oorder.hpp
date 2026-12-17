@@ -29,10 +29,6 @@ public:
     typedef typename Grid::const_pNode const_pNode;
     typedef typename Grid::Indices Indices;
 
-    typedef std::vector<const_pNode> OrderVector;
-    typedef typename OrderVector::iterator iterator;
-    typedef typename OrderVector::const_iterator const_iterator;
-
 protected:
     spGrid _grid;
     spGhost _ghost;
@@ -49,32 +45,10 @@ public:
 
     virtual ~OOrder_() = default;
 
-    virtual St size() const {
-        SHOULD_NOT_REACH;
-        return 0;
-    }
+    virtual St size() const = 0;
+    virtual void rebuild() = 0;
 
-    virtual iterator begin() {
-        return iterator();
-    }
-
-    virtual iterator end() {
-        return iterator();
-    }
-
-    virtual const_iterator begin() const {
-        return const_iterator();
-    }
-
-    virtual const_iterator end() const {
-        return const_iterator();
-    }
-
-    virtual St get_order(const_pNode) const {
-        throw std::logic_error("Octree order lookup is not implemented");
-    }
-
-    St revision() const {
+    virtual St revision() const {
         return _revision;
     }
 
@@ -95,6 +69,9 @@ public:
     }
 
 };
+
+template<class GRID, class GHOST, class LOCTAG>
+class OOrderMorton_;
 
 }
 

@@ -1,5 +1,5 @@
-#ifndef _O_MORTON_HPP_
-#define _O_MORTON_HPP_
+#ifndef _O_MORTON_CODE_HPP_
+#define _O_MORTON_CODE_HPP_
 
 #include "domain/octree/octree_define.hpp"
 

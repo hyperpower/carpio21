@@ -35,6 +35,10 @@ add_executable(${OFieldCenter} ${SRC_ofield_center})
 add_executable(${Ostringify} ${SRC_ostringify})
 add_executable(${Morton} ${SRC_morton})
 
+add_executable(OInterpolate test_ointerpolate.cpp)
+target_link_libraries(OInterpolate PUBLIC gtest gtest_main)
+add_test(NAME OInterpolate COMMAND OInterpolate WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+
 
 target_link_libraries(${Onode} PUBLIC
     gtest gtest_main

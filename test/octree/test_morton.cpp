@@ -1,7 +1,7 @@
 #include "gtest/gtest.h"
 #include "test_define.hpp"
 #include "test_octree.h"
-#include "domain/octree/order/morton.hpp"
+#include "domain/octree/order/morton_code.hpp"
 #include "domain/octree/io/ognuplot_actor_label.hpp"
 #include "domain/octree/io/ognuplot_actor_wire_frame.hpp"
 

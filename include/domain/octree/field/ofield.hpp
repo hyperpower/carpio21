@@ -23,6 +23,7 @@ public:
     using Grid = GRID;
     using Ghost = GHOST;
     using Order = ORDER;
+    using Entity = typename Order::Entity;
     using cpNode = typename Grid::const_pNode;
     using spGrid = std::shared_ptr<Grid>;
     using spGhost = std::shared_ptr<Ghost>;
@@ -34,6 +35,7 @@ public:
     const Grid& grid() const { return *_spgrid; }
     const Ghost& ghost() const { return *_spghost; }
     const Order& order() const { return *_sporder; }
+    spOrder sporder() const { return _sporder; }
 
     void _check_revision() const {
         if (_revision != order().revision()) {
@@ -41,9 +43,9 @@ public:
         }
     }
 
-    St _index(cpNode node) const {
+    St _index(const Entity& entity) const {
         _check_revision();
-        return order().get_order(node);
+        return order().get_order(entity);
     }
 
 protected:

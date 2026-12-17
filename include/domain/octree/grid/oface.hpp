@@ -27,13 +27,18 @@ public:
         : OFace_(other.owner(), other.neighbor(), other.axis(), other.orientation(),
                  other.is_boundary()) {}
 
-    const_pNode owner() const { return _owner; }
+    const_pNode owner()    const { return _owner; }
     const_pNode neighbor() const { return _neighbor; }
-    Axes axis() const { return _axis; }
+    Axes        axis()     const { return _axis; }
     Orientation orientation() const { return _orientation; }
     DirectionCode direction() const { return ToFaceDirection(_orientation, _axis); }
 
     bool is_boundary() const { return _boundary; }
+    // The finer leaf owns an interior patch. Equal levels use the negative side.
+    bool is_canonical() const {
+        return is_boundary() || is_fine_to_coarse()
+            || (is_same_level() && _orientation == _M_);
+    }
     bool is_same_level() const {
         return !_boundary && _owner->level() == _neighbor->level();
     }

@@ -163,8 +163,16 @@ public:
         return std::ranges::subrange(face_iterator(*this), face_iterator());
     }
 
+    auto faces(Axes axis) const {
+        return std::ranges::subrange(face_iterator(*this, axis), face_iterator());
+    }
+
     auto faces(const_pNode owner) const {
         return std::ranges::subrange(face_iterator(*this, owner), face_iterator());
+    }
+
+    auto faces(const_pNode owner, Axes axis) const {
+        return std::ranges::subrange(face_iterator(*this, owner, axis), face_iterator());
     }
 
     auto roots(RootType type = RootType::INTERIOR) {

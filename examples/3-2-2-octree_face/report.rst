@@ -9,10 +9,12 @@ is a ghost cell.
 Face traversal
 --------------
 
-Use ``grid.faces()`` to visit each interior face once with its normal
-pointing along the negative coordinate axis. Physical boundary faces
-retain their outward normals. Use ``grid.faces(node)`` to visit all faces of one
-interior leaf with outward normals.
+Use ``grid.faces()`` to visit each interior face once. Equal-level faces
+point along the negative axis. At a refinement interface the normal points
+from the fine leaf to the coarse leaf. Boundary normals point outward.
+Use ``grid.faces(node)`` for all outward faces of one interior leaf.
+Pass an axis to ``grid.faces(axis)`` or ``grid.faces(node, axis)`` to restrict
+the traversal to faces normal to that axis.
 
 Where a coarse cell meets several finer cells, each fine leaf touching
 the interface contributes one subface. The sum of the subface measures

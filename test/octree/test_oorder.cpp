@@ -1,8 +1,10 @@
 #include "gtest/gtest.h"
+#include "domain/octree/octree.hpp"
 #include "test_octree.h"
 #include "domain/octree/field/ofield_center.hpp"
+#include "domain/octree/field/ofield_face.hpp"
 #include "domain/octree/order/oorder.hpp"
-#include "domain/octree/order/oorder_morton.hpp"
+#include "domain/octree/order/oorder_morton_face.hpp"
 
 #include <algorithm>
 #include <memory>
@@ -11,6 +13,68 @@
 
 using namespace carpio;
 using namespace carpio::octree_test;
+
+TEST(ofield_face, shared_subfaces_and_axis_orders) {
+    using Grid = UniformGrid2;
+    using Ghost = RegularGhost<Grid>;
+    using Center = OOrderMorton_<Grid, Ghost, CenterTag>;
+    using Order = OOrderMorton_<Grid, Ghost, FaceTag>;
+    using Field = OFieldFace_<2, double, Grid, Ghost, Order>;
+    static_assert(std::is_base_of_v<OOrderVector_<Grid, Ghost, CenterTag, Grid::const_pNode>, Center>);
+    static_assert(std::is_base_of_v<OOrderVector_<Grid, Ghost, FaceTag, OFace_<Grid>>, Order>);
+    auto grid = std::make_shared<Grid>(Grid::Point(0, 0), 1.0, 2, 1);
+    auto ghost = std::make_shared<Ghost>(grid);
+    auto coarse = grid->root_node(1, 0);
+    grid->root_node(0, 0)->new_full_children();
+    auto center = std::make_shared<Center>(grid, ghost);
+    auto ox = std::make_shared<Order>(center, _X_);
+    auto oy = std::make_shared<Order>(center, _Y_);
+    EXPECT_THROW(Order(center, _Z_), std::invalid_argument);
+    Field u(grid, ghost, ox), v(grid, ghost, oy);
+    EXPECT_EQ(u.axis(), _X_);
+    EXPECT_EQ(u.size(), 7u);
+    EXPECT_EQ(v.size(), 8u);
+    u.assign([](double x, double y, double) { return x + y; });
+    EXPECT_THROW(u((*oy)[0]), std::invalid_argument);
+    EXPECT_THROW(u + v, std::invalid_argument);
+    auto w = 2.0 * u + u;
+    for (const auto& order : {ox, oy}) {
+        St index = 0;
+        for (auto node : *center) {
+            for (const auto& face : grid->faces(node, order->axis())) {
+                const St id = order->get_order(face);
+                const auto& stored = (*order)[id];
+                EXPECT_EQ(order->get_order(stored), id);
+                if (stored.owner() == node) EXPECT_EQ(id, index++);
+                else EXPECT_EQ(stored.neighbor(), node);
+            }
+        }
+        EXPECT_EQ(index, order->size());
+        EXPECT_EQ(std::ranges::distance(grid->faces(order->axis())), order->size());
+    }
+    St count = 0;
+    for (const auto& face : grid->faces(coarse, _X_)) {
+        if (face.is_boundary()) continue;
+        const auto& stored = (*ox)[ox->get_order(face)];
+        EXPECT_TRUE(stored.is_fine_to_coarse());
+        EXPECT_EQ(stored.orientation(), _P_);
+        EXPECT_EQ(&u(face), &u(stored));
+        EXPECT_EQ(w(face), 3 * (1.0 + face.center()(_Y_)));
+        ++count;
+    }
+    EXPECT_EQ(count, 2u);
+    coarse->new_full_children();
+    center->rebuild();
+    EXPECT_THROW(u[0], std::logic_error);
+    EXPECT_THROW(ox->begin(), std::logic_error);
+    EXPECT_THROW(ox->size(), std::logic_error);
+    EXPECT_THROW((*ox)[0], std::logic_error);
+    ox->rebuild();
+    EXPECT_THROW(u[0], std::logic_error);
+    u.reset();
+    EXPECT_EQ(u.size(), 10u);
+    EXPECT_EQ(u[0], 0);
+}
 
 namespace {
 
@@ -28,6 +92,9 @@ public:
     TestOrder(spGrid spgrid, spGhost spghost) :
         Base(spgrid, spghost) {
     }
+
+    St size() const override { return 0; }
+    void rebuild() override {}
 };
 
 std::vector<MortonOrderGrid2::Indices> RootIndicesInOrder(const MortonOrder2& order) {
@@ -53,7 +120,8 @@ TEST(oorder, aliases_instantiate_for_octree_grid_and_ghost) {
     static_assert(std::is_same<typename Order::Node, UniformGrid2::Node>::value);
     static_assert(std::is_same<typename Order::pNode, UniformGrid2::pNode>::value);
     static_assert(std::is_same<typename Order::const_pNode, UniformGrid2::const_pNode>::value);
-    static_assert(std::is_same<typename Order::OrderVector, std::vector<UniformGrid2::const_pNode>>::value);
+    using Center = OOrderMorton_<UniformGrid2, RegularGhost<UniformGrid2>, CenterTag>;
+    static_assert(std::is_same_v<Center::OrderVector, std::vector<UniformGrid2::const_pNode>>);
 
     SUCCEED();
 }
@@ -223,6 +291,49 @@ TEST(oorder_morton, rebuild_excludes_newly_masked_interior_leaves) {
     ASSERT_EQ(order.size(), 3u);
     EXPECT_FALSE(ghost->masked->has_order_idx());
     EXPECT_EQ(order.get_order(grid->root_node(1, 0)), 0u);
+}
+
+TEST(oorder_morton, split_masked_boundary_has_distinct_face_indices) {
+    using Grid = UniformGrid2;
+    struct Mask : RegularGhost<Grid> {
+        using RegularGhost<Grid>::RegularGhost;
+        bool is_ghost(const_pNode node) const override {
+            return node->level() > 0 || RegularGhost<Grid>::is_ghost(node);
+        }
+    };
+    auto grid = std::make_shared<Grid>(Grid::Point(0, 0), 1.0, 2, 1);
+    grid->root_node(1, 0)->new_full_children();
+    auto center = std::make_shared<OOrderMorton_<Grid, Mask, CenterTag>>(
+        grid, std::make_shared<Mask>(grid));
+    OOrderMorton_<Grid, Mask, FaceTag> faces(center, _X_);
+    ASSERT_EQ(faces.size(), 3u);
+    St i = 0;
+    for (const auto& face : grid->faces(grid->root_node(0, 0), _X_)) {
+        EXPECT_TRUE(faces[i].is_boundary());
+        EXPECT_EQ(faces.get_order(face), i++);
+    }
+    EXPECT_EQ(i, 3u);
+}
+
+TEST(oorder_morton, three_dimensional_coarse_side_maps_to_four_fine_faces) {
+    using Grid = UniformGrid3;
+    using Ghost = RegularGhost<Grid>;
+    auto grid = std::make_shared<Grid>(Grid::Point(0, 0, 0), 1.0, 1, 1, 2);
+    grid->root_node(0, 0, 1)->new_full_children();
+    auto center = std::make_shared<OOrderMorton_<Grid, Ghost, CenterTag>>(
+        grid, std::make_shared<Ghost>(grid));
+    OOrderMorton_<Grid, Ghost, FaceTag> faces(center, _Z_);
+    ASSERT_EQ(faces.size(), 13u);
+    St count = 0;
+    for (const auto& face : grid->faces(grid->root_node(0, 0, 0), _Z_)) {
+        if (face.is_boundary()) continue;
+        const auto& stored = faces[faces.get_order(face)];
+        EXPECT_EQ(stored.owner(), face.neighbor());
+        EXPECT_EQ(stored.neighbor(), face.owner());
+        EXPECT_EQ(stored.orientation(), _M_);
+        ++count;
+    }
+    EXPECT_EQ(count, 4u);
 }
 
 TEST(oorder_morton, numbers_octants_after_an_unrefined_root) {

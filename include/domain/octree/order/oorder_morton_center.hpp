@@ -1,18 +1,20 @@
-#ifndef _O_ORDER_MORTON_HPP_
-#define _O_ORDER_MORTON_HPP_
+#ifndef _O_ORDER_MORTON_CENTER_HPP_
+#define _O_ORDER_MORTON_CENTER_HPP_
 
-#include "morton.hpp"
-#include "oorder.hpp"
+#include "morton_code.hpp"
+#include "oorder_vector.hpp"
 
 #include <algorithm>
+#include <functional>
 #include <vector>
 
 namespace carpio {
 
-template<class GRID, class GHOST, class LOCTAG>
-class OOrderMorton_ : public OOrder_<GRID, GHOST, LOCTAG> {
+template<class GRID, class GHOST>
+class OOrderMorton_<GRID, GHOST, CenterTag>
+    : public OOrderVector_<GRID, GHOST, CenterTag, typename GRID::const_pNode> {
 public:
-    typedef OOrder_<GRID, GHOST, LOCTAG> Base;
+    using Base = OOrderVector_<GRID, GHOST, CenterTag, typename GRID::const_pNode>;
     typedef typename Base::Grid Grid;
     typedef typename Grid::Data Data;
     typedef typename Base::spGrid spGrid;
@@ -20,13 +22,13 @@ public:
     typedef typename Base::pNode pNode;
     typedef typename Base::const_pNode const_pNode;
 
-    typedef std::vector<const_pNode> OrderVector;
-    typedef typename OrderVector::iterator iterator;
-    typedef typename OrderVector::const_iterator const_iterator;
+    using iterator = typename Base::OrderVector::iterator;
+    using Base::begin;
+    using Base::end;
 
 protected:
     std::vector<pNode> _roots_sorted;
-    OrderVector _ov;
+    using Base::_ov;
 
 public:
     OOrderMorton_() {
@@ -38,7 +40,7 @@ public:
     }
 
     // Rebuild after refinement or coarsening, before using the order again.
-    void rebuild() {
+    void rebuild() override {
         if (!this->_grid || !this->_ghost || !this->ghost().has_grid()
             || &this->ghost().grid() != this->_grid.get()) {
             throw std::invalid_argument("Morton order requires a matching grid and ghost");
@@ -47,42 +49,43 @@ public:
         _build_order_vector();
     }
 
-    const_pNode operator[](St idx) const {
-        return _ov.at(idx);
-    }
-
-    St get_order(const_pNode node) const override {
+    St get_order(const_pNode node) const {
         if (!node || !node->has_order_idx()) {
             throw std::invalid_argument("Node has no order index");
         }
         const St idx = node->order_idx();
-        if (idx >= size() || _ov[idx] != node) {
+        if (idx >= this->size() || _ov[idx] != node) {
             throw std::out_of_range("Node does not belong to this Morton order");
         }
         return idx;
     }
 
-    St size() const override {
-        return _ov.size();
-    }
-
-    iterator begin() override {
+    iterator begin() {
         return _ov.begin();
     }
 
-    iterator end() override {
-        return _ov.end();
-    }
-
-    const_iterator begin() const override {
-        return _ov.begin();
-    }
-
-    const_iterator end() const override {
+    iterator end() {
         return _ov.end();
     }
 
 protected:
+    auto _root_morton_code(const_pNode root) const {
+        const auto indices = this->grid().storage_1d_idx_to_indices(root->root_xyz_idx());
+        return EncodeGridMortonCode<Grid::Dim>(
+            St(indices.i()),
+            Grid::Dim >= 2 ? St(indices.j()) : 0,
+            Grid::Dim >= 3 ? St(indices.k()) : 0);
+    }
+
+    bool _root_morton_less(const_pNode lhs, const_pNode rhs) const {
+        const auto lhs_code = _root_morton_code(lhs);
+        const auto rhs_code = _root_morton_code(rhs);
+        if (lhs_code != rhs_code) {
+            return lhs_code < rhs_code;
+        }
+        return lhs->root_xyz_idx() < rhs->root_xyz_idx();
+    }
+
     void _build_roots_sorted() {
         _roots_sorted.clear();
         _roots_sorted.reserve(this->grid().size());
@@ -91,23 +94,8 @@ protected:
             _roots_sorted.push_back(&root);
         }
 
-        std::sort(_roots_sorted.begin(), _roots_sorted.end(), [this](const_pNode lhs, const_pNode rhs) {
-            const auto lhs_indices = this->grid().storage_1d_idx_to_indices(lhs->root_xyz_idx());
-            const auto rhs_indices = this->grid().storage_1d_idx_to_indices(rhs->root_xyz_idx());
-            const auto lhs_code = EncodeGridMortonCode<Grid::Dim>(
-                St(lhs_indices.i()),
-                Grid::Dim >= 2 ? St(lhs_indices.j()) : 0,
-                Grid::Dim >= 3 ? St(lhs_indices.k()) : 0);
-            const auto rhs_code = EncodeGridMortonCode<Grid::Dim>(
-                St(rhs_indices.i()),
-                Grid::Dim >= 2 ? St(rhs_indices.j()) : 0,
-                Grid::Dim >= 3 ? St(rhs_indices.k()) : 0);
-
-            if (lhs_code != rhs_code) {
-                return lhs_code < rhs_code;
-            }
-            return lhs->root_xyz_idx() < rhs->root_xyz_idx();
-        });
+        std::sort(_roots_sorted.begin(), _roots_sorted.end(),
+                  std::bind_front(&OOrderMorton_::_root_morton_less, this));
     }
 
     void _build_order_vector() {

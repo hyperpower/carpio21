@@ -24,8 +24,10 @@ public:
 
     OFaceIterator_() = default;
 
-    // Each interior face is visited once, with its normal along the negative axis.
-    explicit OFaceIterator_(const GRID& grid) : _grid(&grid) {
+    // Visit each interior patch once, from its canonical owner.
+    explicit OFaceIterator_(const GRID& grid, std::optional<Axes> axis = std::nullopt)
+        : _grid(&grid) {
+        _select_axis(axis);
         auto leaves = grid.nodes(ONodeIteratorType::LEAF);
         _leaf = leaves.begin();
         _end = leaves.end();
@@ -34,8 +36,9 @@ public:
     }
 
     // In local traversal all normals point out of the selected leaf.
-    OFaceIterator_(const GRID& grid, const_pNode owner)
+    OFaceIterator_(const GRID& grid, const_pNode owner, std::optional<Axes> axis = std::nullopt)
         : _grid(&grid), _owner(owner), _local(true) {
+        _select_axis(axis);
         if (!owner || !owner->is_leaf() || !IsNodeInGrid<GRID>(*owner, grid)
             || _is_ghost(owner)) {
             throw std::invalid_argument("Face traversal requires an interior leaf of this grid");
@@ -69,9 +72,19 @@ public:
     }
 
     bool operator==(const OFaceIterator_& other) const {
-        if (at_end() || other.at_end()) return at_end() == other.at_end();
-        return _grid == other._grid && _local == other._local && _owner == other._owner
-            && _side == other._side && _patch == other._patch;
+        if (at_end() || other.at_end()) {
+            return at_end() == other.at_end();
+        }
+        if (_grid != other._grid || _local != other._local) {
+            return false;
+        }
+        if (_owner != other._owner) {
+            return false;
+        }
+        if (_side_begin != other._side_begin || _side_end != other._side_end) {
+            return false;
+        }
+        return _side == other._side && _patch == other._patch;
     }
 
 private:
@@ -80,10 +93,23 @@ private:
     LeafIterator _end;
     const_pNode _owner = nullptr;
     bool _local = false;
+    St _side_begin = 0;
+    St _side_end = GRID::NumFaces;
     St _side = 0;
     St _patch = 0;
     std::vector<const_pNode> _neighbors;
     std::optional<value_type> _face;
+
+    void _select_axis(std::optional<Axes> axis) {
+        if (!axis) return;
+        if (static_cast<St>(*axis) >= GRID::Dim) {
+            throw std::invalid_argument("Face axis exceeds grid dimension");
+        }
+        // FaceDirectionInOrder pairs the negative and positive sides of each axis.
+        _side_begin = 2 * static_cast<St>(*axis);
+        _side_end = _side_begin + 2;
+        _side = _side_begin;
+    }
 
     bool _is_ghost(const_pNode node) const {
         const auto idx = _grid->storage_1d_idx_to_indices(node->root_xyz_idx());
@@ -116,7 +142,7 @@ private:
         _neighbors.clear();
         _patch = 0;
         while (_owner) {
-            for (; _side < GRID::NumFaces; ++_side) {
+            for (; _side < _side_end; ++_side) {
                 const auto dir = FaceDirectionInOrder(_side);
                 // Reconnect after topology changes before reusing cached links.
                 auto neighbor = _owner->get_neighbor(dir);
@@ -124,8 +150,12 @@ private:
                 if (!neighbor) continue;
                 // A missing child in a partial tree can yield its internal parent.
                 if (neighbor->level() < _owner->level() && !neighbor->is_leaf()) continue;
-                if (!_local && FaceDirection(dir).orientation == _P_ && !_is_ghost(neighbor)) {
-                    continue;
+                if (!_local && !_is_ghost(neighbor)) {
+                    if (!neighbor->is_leaf()) continue;
+                    const FaceDirection side(dir);
+                    if (!value_type(_owner, neighbor, side.axes, side.orientation).is_canonical()) {
+                        continue;
+                    }
                 }
                 _collect(neighbor, Opposite(dir));
                 if (!_neighbors.empty()) {
@@ -135,7 +165,7 @@ private:
             }
             if (_local || ++_leaf == _end) return;
             _owner = &*_leaf;
-            _side = 0;
+            _side = _side_begin;
         }
     }
 };
