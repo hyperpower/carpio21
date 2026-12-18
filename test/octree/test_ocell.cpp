@@ -5,6 +5,15 @@
 using namespace carpio;
 using namespace carpio::octree_test;
 
+TEST(ocell, center_by_axis_matches_center_point) {
+    const UniformCell3 uniform(0.5, 1.0, 2.0, 3.0);
+    const NonUniformCell3 nonuniform(1.0, 0.25, -2.0, 0.5, 3.0, 0.75);
+    for (auto axis : {_X_, _Y_, _Z_}) {
+        EXPECT_DOUBLE_EQ(uniform.center(axis), uniform.center()(axis));
+        EXPECT_DOUBLE_EQ(nonuniform.center(axis), nonuniform.center()(axis));
+    }
+}
+
 TEST(ocell_uniform, initial){
 
     UniformCell2 cell;

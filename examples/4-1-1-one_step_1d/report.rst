@@ -27,15 +27,19 @@ Results
 First Order Upwind
 -------------------
 
-.. figure:: fig/FOU_iter.gif
-   :alt: the gate profile
-   :align: center 
+.. animated-figure:: fig/FOU_phi_*.png
+   :name: fig-one-step-1d-fou
+   :align: center
+   :alt: The numerical and exact step profiles move to the right over time.
+   :fps: 15
+   :loop:
 
-   First Order Upwind.
+   The first-order upwind solution spreads out near the moving step,
+   while the exact solution retains a sharp jump.
 
 .. figure:: fig/FOU_phi-last.png
-   :alt: the gate profile
-   :align: center 
+   :alt: Numerical and exact step profiles at the final time step.
+   :align: center
 
    First Order Upwind (Last Step).
 

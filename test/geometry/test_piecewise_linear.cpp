@@ -55,7 +55,17 @@ TEST(piecewise_linear, fraction_volume_2d) {
 
     ASSERT_NEAR(FractionVolume(1.0, 0.0, 0.5, 2.0, 3.0), 1.5, 1e-10);
     AssertSameArea(1.0, 0.0, 0.5, 2.0, 3.0);
+    AssertSameArea(0.0, 1.0, 0.5, 2.0, 3.0);
+    AssertSameArea(0.2, 1.0, 0.6, 1.0, 1.0);
+    AssertSameArea(-0.67, 1.0, 0.038, 0.25, 0.25);
     ASSERT_NEAR(FractionVolume(1e-16, 1.0, 0.5, 1.0, 1.0), 0.5, 1e-12);
+}
+
+TEST(piecewise_linear, nearly_axis_aligned_area) {
+    for (const double slope : {1e-8, 1e-11, -1e-8, -1e-11}) {
+        AssertAlphaRoundTrip(0.66, slope, 1.0, 0.25, 0.25);
+        AssertAlphaRoundTrip(0.24, -1.0, slope, 0.25, 0.25);
+    }
 }
 
 TEST(piecewise_linear, fraction_volume_3d) {

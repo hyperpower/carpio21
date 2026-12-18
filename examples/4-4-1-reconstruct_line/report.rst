@@ -44,6 +44,27 @@ Method Descript in [Scardovelli2003]_, [Pilliod2004]_
 .. csv-table:: Error Norm of CCS Reconstruction
    :file: fig/ccs_error_table.txt
 
+ELVIRA
++++++++++++++++++++
+
+ELVIRA uses backward, centered, and forward differences of the column and
+row sums to form up to six candidate normals [Pilliod2004]_. Each candidate
+line reproduces the volume fraction in the central cell. ELVIRA selects the
+line with the smallest sum of squared volume fraction errors in the eight
+neighboring cells [Scardovelli2003]_.
+
+.. figure:: fig/reconstruct_elvira_n8.png
+   :align: center
+   :alt: ELVIRA interface segments and the prescribed line on an 8 by 8 grid.
+
+   ELVIRA reconstruction on the $8 \times 8$ grid.
+
+The table measures how closely each reconstructed segment preserves its
+cell's volume fraction. It does not measure the error in the interface normal.
+
+.. csv-table:: Volume fraction error norms for ELVIRA
+   :file: fig/elvira_error_table.txt
+
 Reference
 ===================
 

@@ -284,6 +284,7 @@ inline void RunMethod(const std::string& method) {
 inline void RunAll() {
     RunMethod("ccs");
     RunMethod("youngs");
+    RunMethod("elvira");
 }
 
 }

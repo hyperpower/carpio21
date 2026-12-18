@@ -73,6 +73,8 @@ typename FIELD::ValueType GetBoundaryVertexValue(
         const Orientation&     ori,
         const Vt&              time = 0.0){
     switch (bc.type()){
+    case BoundaryCondition::_GHOST_VALUE_:
+        throw std::invalid_argument("Ghost cell values cannot be applied to a vertex field.");
     case BoundaryCondition::_BC1_:
         return GetBoundaryVertexValueType1(fc, bc, idxc, idxg, axe, ori, time);
         break;
@@ -97,6 +99,8 @@ typename FIELD::ValueType GetBoundaryVertexExp(
         const Orientation&     ori,
         const Vt&              time = 0.0){
     switch (bc.type()){
+    case BoundaryCondition::_GHOST_VALUE_:
+        throw std::invalid_argument("Ghost cell values cannot be applied to a vertex field.");
     case BoundaryCondition::_BC1_:
         return GetBoundaryVertexExpType1(fc,bc, idxc, idxg, axe, ori, time);
         break;

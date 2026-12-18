@@ -26,13 +26,16 @@ Results
 
 First Order Upwind
 -------------------
-The first schem is First Order Upwind (FOU).
+The first scheme is first-order upwind (FOU).
 
-.. figure:: fig/fou_iter.gif
-   :alt: the gate profile
-   :align: center 
+.. animated-figure:: fig/fou_phi_*.png
+   :name: fig-gate-1d-fou
+   :align: center
+   :alt: The first-order upwind and exact gate profiles move to the right.
+   :fps: 10
+   :loop:
 
-   First Order Upwind.
+   The first-order upwind solution gradually smooths both edges of the gate.
 
 .. figure:: fig/fou_phi-last.png
    :alt: the gate profile
@@ -44,11 +47,14 @@ QUICK
 -------------------
 The second scheme is QUICK. Its accuracy is better than FOU.
 
-.. figure:: fig/QUICK_iter.gif
-   :alt: the gate profile
-   :align: center 
+.. animated-figure:: fig/QUICK_phi_*.png
+   :name: fig-gate-1d-quick
+   :align: center
+   :alt: The QUICK and exact gate profiles move to the right.
+   :fps: 10
+   :loop:
 
-   QUICK.
+   The QUICK solution keeps both edges of the moving gate sharper than FOU.
 
 .. figure:: fig/QUICK_phi-last.png
    :alt: the gate profile

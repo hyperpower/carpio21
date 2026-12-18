@@ -39,6 +39,10 @@ add_executable(OInterpolate test_ointerpolate.cpp)
 target_link_libraries(OInterpolate PUBLIC gtest gtest_main)
 add_test(NAME OInterpolate COMMAND OInterpolate WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
 
+add_executable(ONorm test_onorm.cpp)
+target_link_libraries(ONorm PUBLIC gtest gtest_main)
+add_test(NAME ONorm COMMAND ONorm WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+
 
 target_link_libraries(${Onode} PUBLIC
     gtest gtest_main

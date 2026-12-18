@@ -12,14 +12,14 @@
 
 namespace carpio {
 
-namespace octree_detail {
+namespace detail {
 
 template<class FIELD>
 class FaceInterpolator {
     static_assert(FIELD::Dim == 2, "Virtual point interpolation currently supports 2D grids");
     // TODO: Reconstruct both tangential coordinates for 3D refinement interfaces.
     using Value = typename FIELD::ValueType;
-    using Node = typename FIELD::cpNode;
+    using cpNode = typename FIELD::cpNode;
     using Face = OFace_<typename FIELD::Grid>;
     using Point = typename FIELD::Grid::Point;
     using Inter = AInterpolate_<Vt, Value>;
@@ -33,9 +33,7 @@ class FaceInterpolator {
     const BoundaryIndex* _bi;
     Vt _time;
 
-    static Axes _other(Axes a) { return a == _X_ ? _Y_ : _X_; }
-
-    Value _boundary(Node node, Node ghost, Axes axis, Orientation side,
+    Value _boundary(cpNode node, cpNode ghost, Axes axis, Orientation side,
                     const Point& point) const {
         if (!_bi) return _extrapolate(node, axis, side, point(axis));
         if (!ghost) throw std::invalid_argument("Boundary lookup requires a ghost node");
@@ -46,14 +44,16 @@ class FaceInterpolator {
         if (bc->type() == BoundaryCondition::_BC1_) return Value(g);
         if (bc->type() == BoundaryCondition::_BC2_) {
             // Match the sign convention of the structured-grid ghost formula.
-            return _field(node) - g * std::abs(point(axis) - node->cell.center()(axis));
+            return _field(node) - g * std::abs(point(axis) - node->cell.center(axis));
         }
         throw std::invalid_argument("Unsupported octree interpolation boundary condition");
     }
 
     // TODO: Compare with volume-weighted restriction of the refined neighbor.
-    Sample _between_fine_centers(Node lo, Node hi, Axes axis, Vt projection) const {
-        const auto t = _other(axis);
+    // TODO: When lo and hi differ in level, evaluate whether recursive interpolation
+    // improves accuracy enough to justify a larger stencil and more complex equations.
+    Sample _between_fine_centers(cpNode lo, cpNode hi, Axes axis, Vt projection) const {
+        const auto t = OrthogonalAxis2D(axis);
         const auto a = lo->cell.center();
         const auto b = hi->cell.center();
         const Vt w = (projection - a(t)) / (b(t) - a(t));
@@ -62,54 +62,57 @@ class FaceInterpolator {
                 Inter::Linear_r(w, _field(lo), _field(hi))};
     }
 
-    std::optional<Sample> _sample_side(Node node, Axes axis, Orientation side,
+    std::optional<Sample> _sample_side(cpNode current, Axes axis, Orientation side,
                                        bool allow_boundary) const {
-        const auto t = _other(axis);
-        const Vt projection = node->cell.center()(t);
-        Node lo = nullptr, hi = nullptr, ghost = nullptr;
-        for (const auto& patch : _field.grid().faces(node, axis)) {
-            if (patch.orientation() != side) continue;
-            const auto n = patch.neighbor();
-            if (patch.is_boundary() || !n->has_order_idx()) {
-                if (std::abs(patch.center()(t) - projection) <= patch.area() / 2) {
-                    ghost = n;
+        const auto axis_o = OrthogonalAxis2D(axis);
+        const auto pcc    = current->cell.center(); // point current center
+        const Vt   pcc_o  = pcc(axis_o);
+        cpNode lo = nullptr, hi = nullptr, ghost = nullptr;
+        for (const auto& face : _field.grid().faces(current, axis, side)) {
+            const auto neighbor = face.neighbor();
+            if (face.is_boundary() || !neighbor->has_order_idx()) {
+                if (std::abs(face.center()(axis_o) - pcc_o) <= face.area() / 2) {
+                    ghost = neighbor;
                 }
                 continue;
             }
-            const auto p = n->cell.center();
-            if (n->level() == node->level() || p(t) == projection) {
-                return Sample{p(axis), _field(n)};
+            const auto pnc = neighbor->cell.center(); // point neighbor center
+            // Same-level neighbor.
+            if (neighbor->level() == current->level()) {
+                return Sample{pnc(axis), _field(neighbor)};
             }
-            if (n->level() < node->level()) {
+            // Coarser neighbor.
+            if (neighbor->level() < current->level()) {
                 // Only this branch recurses. Each call strictly decreases the level.
                 // TODO: Consider local barycentric interpolation as a nonrecursive alternative.
-                return Sample{p(axis), _virtual_value(n, t, projection)};
+                return Sample{pnc(axis), _virtual_value(neighbor, axis_o, pcc_o)};
             }
-            if (p(t) < projection) {
-                if (!lo || p(t) > lo->cell.center()(t)) lo = n;
-            } else if (!hi || p(t) < hi->cell.center()(t)) {
-                hi = n;
+            // Finer neighbor.
+            if (pnc(axis_o) < pcc_o) {
+                if (!lo || pnc(axis_o) > lo->cell.center(axis_o)) lo = neighbor;
+            } else if (!hi || pnc(axis_o) < hi->cell.center(axis_o)) {
+                hi = neighbor;
             }
         }
-        if (lo && hi) return _between_fine_centers(lo, hi, axis, projection);
+        if (lo && hi) return _between_fine_centers(lo, hi, axis, pcc_o);
         if (allow_boundary && ghost && _bi) {
-            auto point = node->cell.center();
-            point(axis) = node->cell.get(side, axis);
-            return Sample{point(axis), _boundary(node, ghost, axis, side, point)};
+            auto pbc = pcc;  // point boundary center
+            pbc(axis) = current->cell.get(side, axis);
+            return Sample{pbc(axis), _boundary(current, ghost, axis, side, pbc)};
         }
         return std::nullopt;
     }
 
-    Value _extrapolate(Node node, Axes axis, Orientation side, Vt x) const {
+    Value _extrapolate(cpNode node, Axes axis, Orientation side, Vt x) const {
         const auto inner = _sample_side(node, axis, Opposite(side), false);
         if (!inner) return _field(node);
-        return Inter::Linear(x, node->cell.center()(axis), inner->coordinate,
+        return Inter::Linear(x, node->cell.center(axis), inner->coordinate,
                              _field(node), inner->value);
     }
 
-    Value _virtual_value(Node node, Axes axis, Vt target) const {
-        const Vt origin = node->cell.center()(axis);
-        if (target == origin) return _field(node);
+    // The target is projected from a finer neighboring cell.
+    Value _virtual_value(cpNode node, Axes axis, Vt target) const {
+        const Vt origin = node->cell.center(axis);
         const auto side = target > origin ? _P_ : _M_;
         const auto sample = _sample_side(node, axis, side, true);
         if (!sample) return _extrapolate(node, axis, side, target);
@@ -133,10 +136,10 @@ public:
         }
         // Use the same ordering from either side of an interior face.
         if (face.is_canonical()) std::swap(c, p);
-        const auto t = _other(axis);
+        const auto t = OrthogonalAxis2D(axis);
         // TODO: Compare direct two-point weighting and least-squares gradient reconstruction.
         const auto q = face.is_same_level() ? _field(c) : _virtual_value(c, t, f(t));
-        return Inter::Linear(f(axis), c->cell.center()(axis), p->cell.center()(axis),
+        return Inter::Linear(f(axis), c->cell.center(axis), p->cell.center(axis),
                              q, _field(p));
     }
 };
@@ -168,13 +171,13 @@ auto make_faces(const FIELD& field, Axes axis, const BoundaryIndex* bi) {
     return result;
 }
 
-} // namespace octree_detail
+} // namespace detail
 
 template<class FIELD>
 auto InterpolateAtFace(const FIELD& field, const OFace_<typename FIELD::Grid>& face) {
     field._check_revision();
     field.order().get_order(face.owner());
-    return octree_detail::FaceInterpolator<FIELD>(field, nullptr, 0.0)(face);
+    return detail::FaceInterpolator<FIELD>(field, nullptr, 0.0)(face);
 }
 
 template<class FIELD>
@@ -182,24 +185,24 @@ auto InterpolateAtFace(const FIELD& field, const OFace_<typename FIELD::Grid>& f
                        const BoundaryIndex& bi, Vt time = 0.0) {
     field._check_revision();
     field.order().get_order(face.owner());
-    return octree_detail::FaceInterpolator<FIELD>(field, &bi, time)(face);
+    return detail::FaceInterpolator<FIELD>(field, &bi, time)(face);
 }
 
 template<class FIELD>
 auto InterpolateCenterToFace(const FIELD& field, Axes axis, OFieldCenterTag) {
-    return octree_detail::make_faces(field, axis, nullptr);
+    return detail::make_faces(field, axis, nullptr);
 }
 
 template<class FIELD>
 auto InterpolateCenterToFace(const FIELD& field, const BoundaryIndex& bi,
                              Axes axis, OFieldCenterTag) {
-    return octree_detail::make_faces(field, axis, &bi);
+    return detail::make_faces(field, axis, &bi);
 }
 
 template<class CENTER, class RESULT>
 void InterpolateCenterToFace(const CENTER& field, RESULT& result,
                              OFieldCenterTag, OFieldFaceTag) {
-    octree_detail::fill_faces(field, result, nullptr);
+    detail::fill_faces(field, result, nullptr);
 }
 
 // Disambiguate the generic scalar and vector overloads with default boundary arguments.
@@ -207,7 +210,7 @@ template<class CENTER, St DIM, class VT, class GRID, class GHOST, class ORDER>
 void InterpolateCenterToFace(const CENTER& field,
                              OFieldFace_<DIM, VT, GRID, GHOST, ORDER>& result,
                              const BoundaryIndex& bi) {
-    octree_detail::fill_faces(field, result, &bi);
+    detail::fill_faces(field, result, &bi);
 }
 
 

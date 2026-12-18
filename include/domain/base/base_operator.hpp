@@ -64,6 +64,22 @@ FIELD Laplacian(const FIELD& field, BI bi, double t=0.0){
 //     return imp.execute(field, bi, t); 
 // }
 
+enum class FaceSelection { All, Interior, Boundary };
+
+template<class VT>
+struct NormResult_ {
+    VT l1;
+    VT l2;
+    VT linf;
+};
+
+// Evaluate all three norms in one pass using the field's location tag.
+template<class FIELD, class... Args>
+auto Norms(const FIELD& field, const Args&... args)
+    -> decltype(_Norms(field, args..., typename FIELD::Tag{})) {
+    return _Norms(field, args..., typename FIELD::Tag{});
+}
+
 template<class FIELD>
 typename FIELD::ValueType Norm1(const FIELD& field){
     typename FIELD::Tag t; 

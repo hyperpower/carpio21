@@ -11,6 +11,7 @@
 #include "ghost/sghost.hpp"
 #include "ghost/regular.hpp"
 #include "ghost/regular_subdivision.hpp"
+#include "boundary/sbc_ghost_center.hpp"
 
 #include "order/sorder.hpp"
 #include "order/xyz.hpp"

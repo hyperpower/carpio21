@@ -79,9 +79,7 @@ def plot_illustration_fig():
 
 def main():
     plot_illustration_fig()
-    RT.make_gif("FOU_phi", "FOU_iter")
     RT.rename_last_png("FOU_phi")
-    RT.delete_png_series("FOU_phi")
     
 
 if __name__ == '__main__':

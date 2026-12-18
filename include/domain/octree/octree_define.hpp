@@ -22,12 +22,12 @@ enum class ONodeIteratorType {
     TRUNCATED_LEAF  ///< Leaves above the cutoff and all nodes at the cutoff.
 };
 
-inline Axes VerticalAxes2D(const Axes& a) {
+inline Axes OrthogonalAxis2D(const Axes& a) {
 	ASSERT(a != _Z_);
 	return a == _X_ ? _Y_ : _X_;
 }
 
-inline Axes VerticalAxes1(const Axes& a) {
+inline Axes OrthogonalAxis1(const Axes& a) {
 	switch (a) {
 	case _X_: {
 		return _Y_;
@@ -44,7 +44,7 @@ inline Axes VerticalAxes1(const Axes& a) {
 	}
 	}
 }
-inline Axes VerticalAxes2(const Axes& a) {
+inline Axes OrthogonalAxis2(const Axes& a) {
 	switch (a) {
 	case _X_: {
 		return _Z_;

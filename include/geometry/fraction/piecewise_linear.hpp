@@ -96,17 +96,18 @@ NUM _FractionVolumeUnitBox(const NUM& a, const NUM& b, const NUM& alpha){
         return nalpha / na;
     }
 
-    NUM r1 = NUM(0);
-    NUM r2 = NUM(0);
-    if (nalpha - na > NUM(0)){
-        r1 = (nalpha - na) / nalpha;
-        r1 *= r1;
+    // Use the same triangle/trapezoid regions as _CalAlphaUnitBox.
+    // Subtracting nearly equal squared intercepts loses precision near an axis.
+    const NUM m = std::min(na, nb);
+    const NUM n = std::max(na, nb);
+    if (nalpha < m){
+        return NUM(0.5) * (nalpha / m) * (nalpha / n);
     }
-    if (nalpha - nb > NUM(0)){
-        r2 = (nalpha - nb) / nalpha;
-        r2 *= r2;
+    if (nalpha <= n){
+        return (nalpha - NUM(0.5) * m) / n;
     }
-    return NUM(0.5) * nalpha * nalpha / na / nb * (NUM(1) - r1 - r2);
+    const NUM remaining = max_alpha - nalpha;
+    return NUM(1) - NUM(0.5) * (remaining / m) * (remaining / n);
 }
 
 /**

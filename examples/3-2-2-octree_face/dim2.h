@@ -67,7 +67,7 @@ inline void AddOwnerFaces2D(carpio::Gnuplot& gnu, const Grid2D& grid, Grid2D::co
     for (const auto& face : grid.faces(owner)) {
         const auto p    = face.center();
         const auto half = 0.5 * face.area();
-        const auto tangent = VerticalAxes2D(face.axis());
+        const auto tangent = OrthogonalAxis2D(face.axis());
         auto start = p, end = p;
         start(tangent) -= half;  end(tangent)   += half; 
         

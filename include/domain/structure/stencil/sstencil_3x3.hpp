@@ -61,6 +61,13 @@ public:
         this->_value_setted = true;
     }
 
+    // Local indices run from 0 to 2 with the center at (1, 1).
+    const ValueType& operator()(St i, St j) const {
+        ASSERT(this->_value_setted);
+        ASSERT(i < 3 && j < 3);
+        return _val(i, j);
+    }
+
     VT average() const {
         ASSERT(this->_value_setted);
         VT sum = 0;
@@ -157,6 +164,9 @@ protected:
             return sum_normal / count_normal;
         }
 
+        if (auto value = PrescribedGhostCenterValue(field, bi, idx)) {
+            return *value;
+        }
         ValueType sum_ghost = _DataInit::InitZero(idxc);
         St count_ghost = 0;
         for(St d = 0; d < Dim; ++d){

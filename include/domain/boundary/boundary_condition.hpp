@@ -10,6 +10,7 @@ public:
 	static const int _BC1_ = 1;
 	static const int _BC2_ = 2;
 	static const int _BC3_ = 3; // periodic
+	static constexpr int _GHOST_VALUE_ = 4;
 public:
 	// Constructor
 	BoundaryCondition() {

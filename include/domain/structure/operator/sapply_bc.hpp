@@ -5,8 +5,11 @@
 #include "algebra/algebra.hpp"
 #include "domain/boundary/boundary_index.hpp"
 #include "domain/base/base_operator.hpp"
+#include "domain/structure/boundary/sbc_ghost_center.hpp"
 
 #include "domain/structure/structure.hpp"
+#include <algorithm>
+#include <optional>
 
 
 namespace carpio{
@@ -40,6 +43,51 @@ typename FIELD::ValueType Value(
         ValueTag(), GridTag(), GhostTag(), OrderTag(), DimTag());
 }
 template<class FIELD>
+typename FIELD::ValueType GetGhostCenterValueDirect(
+        const FIELD& field, const BoundaryCondition& bc,
+        const typename FIELD::Index& idxg) {
+    using GhostBC = SBoundaryConditionGhostCenter_<FIELD::Dim, typename FIELD::Ghost>;
+    using ValueType = typename FIELD::ValueType;
+    const auto* data = dynamic_cast<const GhostBC*>(&bc);
+    if (!data || &data->ghost() != &field.ghost()) {
+        throw std::invalid_argument("Ghost values must use the field's ghost object.");
+    }
+    // A prescribed value contributes only a constant to a linear expression.
+    return ValueType((*data)(idxg));
+}
+
+// A corner has a unique prescribed value only if all incident boundaries
+// share the same data. Otherwise retain the stencil's usual combination rule.
+template<class FIELD>
+std::optional<typename FIELD::ValueType> PrescribedGhostCenterValue(
+        const FIELD& field, const BoundaryIndex& bi,
+        const typename FIELD::Index& idxg) {
+    auto interior = idxg;
+    for (St d = 0; d < FIELD::Dim; ++d) {
+        interior[d] = std::clamp(idxg[d], 0, field.grid().n(d) - 1);
+    }
+    BoundaryIndex::spcBC shared;
+    for (auto axis : ArrAxes<FIELD::Dim>()) {
+        if (idxg[axis] == interior[axis]) {
+            continue;
+        }
+        auto neighbor = interior;
+        neighbor[axis] = idxg[axis];
+        const auto side = idxg[axis] < 0 ? _M_ : _P_;
+        const auto id = field.ghost().boundary_id(interior, neighbor, axis, side);
+        auto bc = bi.find(id);
+        if (bc->type() != BoundaryCondition::_GHOST_VALUE_ || (shared && shared != bc)) {
+            return std::nullopt;
+        }
+        shared = bc;
+    }
+    if (!shared) {
+        return std::nullopt;
+    }
+    return GetGhostCenterValueDirect(field, *shared, idxg);
+}
+
+template<class FIELD>
 typename FIELD::ValueType GetGhostCenterValue(
         const FIELD&             fc,
         const BoundaryCondition& bc,
@@ -49,6 +97,8 @@ typename FIELD::ValueType GetGhostCenterValue(
         const Orientation&     ori,
         const Vt&              time = 0.0){
     switch (bc.type()){
+    case BoundaryCondition::_GHOST_VALUE_:
+        return GetGhostCenterValueDirect(fc, bc, idxg);
     case BoundaryCondition::_BC1_:
         return GetGhostCenterValueType1(fc,bc, idxc, idxg, axe, ori, time);
         break;
@@ -73,6 +123,8 @@ typename FIELD::ValueType GetGhostCenterExp(
         const Orientation&     ori,
         const Vt&              time = 0.0){
     switch (bc.type()){
+    case BoundaryCondition::_GHOST_VALUE_:
+        return GetGhostCenterValueDirect(fc, bc, idxg);
     case BoundaryCondition::_BC1_:
         return GetGhostCenterExpType1(fc,bc, idxc, idxg, axe, ori, time);
         break;
@@ -471,6 +523,9 @@ auto _FindBoundaryValueInExp(
         auto ori  = GetDeltaOrientOnAxe(idx, idxg, axe); 
         return Value(field, bi, idx, idxg, axe, ori, time);
     }else{
+        if (auto value = PrescribedGhostCenterValue(field, bi, idxg)) {
+            return *value;
+        }
         std::array<ValueType, FIELD::Dim> arrexp;
         arrexp.fill(Exp(0));
         std::array<Index, FIELD::Dim> arridx;

@@ -78,8 +78,11 @@ public:
             return;
         }else{
             if(_is_ghost[0] && _is_ghost[1]){
-                // if both idxg1 and idxg2 are ghost
-                _val[3] = (_val[1] + _val[2]) * 0.5;
+                if (auto value = PrescribedGhostCenterValue(field, bi, _aidx[3])) {
+                    _val[3] = *value;
+                } else {
+                    _val[3] = (_val[1] + _val[2]) * 0.5;
+                }
             }else if(!_is_ghost[0] && !_is_ghost[1]){
                 // if both idxg1 and idxg2 are normal, then idxg3 must be normal as well
                 auto _val1 = Value(field, bi, 

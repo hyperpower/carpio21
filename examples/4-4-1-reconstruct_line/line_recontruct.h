@@ -2,6 +2,7 @@
 #define _EXAMPLE_LINE_RECONTRUCT_H_
 
 #include "domain/boundary/boundary_index.hpp"
+#include "domain/structure/boundary/sbc_ghost_center.hpp"
 #include "domain/structure/field/sfield_center.hpp"
 #include "domain/structure/grid/uniform.hpp"
 #include "domain/structure/ghost/regular.hpp"
@@ -60,19 +61,17 @@ inline spGrid MakeGrid(int n) {
             pmin, {n, n}, (domain_max - domain_min) / double(n), 2));
 }
 
+inline double CellFraction(const Line& line, const Grid& grid, const Grid::Index& idx) {
+    const Box box(grid.v(0, idx), grid.v(3, idx));
+    return IntersectionAreaNegative(line, box) / box.area();
+}
+
 inline Field MakeFractionField(spGrid grid, spGhost ghost, spOrder order) {
     Field fraction(grid, ghost, order);
-    Line line = MakePresetLine();
-
-    auto assign_fraction = [&line](Field& field, const Grid::Index& idx) {
-        auto& grid = field.grid();
-        auto pbox_min = grid.v(0, idx);
-        auto pbox_max = grid.v(3, idx);
-        Box cell_box(Point(pbox_min.x(), pbox_min.y()),
-                     Point(pbox_max.x(), pbox_max.y()));
-        field(idx) = IntersectionAreaNegative(line, cell_box) / cell_box.area();
-    };
-    ForEach(fraction, assign_fraction);
+    const auto line = MakePresetLine();
+    for (const auto& idx : fraction.order()) {
+        fraction(idx) = CellFraction(line, *grid, idx);
+    }
     return fraction;
 }
 
@@ -131,7 +130,7 @@ inline void PlotReconstructedInterface(
     agrid.command("using 1:2:(0.0) title \"Domain\" ");
     agrid.line_color_grey().line_width(1);
 
-    auto line = MakePresetLine();
+    auto line  = MakePresetLine();
     auto aline = ToGnuplotActor(
             line, std::vector<double>{domain_min - 0.3, domain_max});
     aline.command("using 1:2:(0.0) title \"line\" ");
@@ -161,6 +160,13 @@ inline void ReconstructSolver(const std::string& method, int n,
     auto fraction = MakeFractionField(grid, ghost, order);
 
     BoundaryIndex bi;
+    auto bc = std::make_shared<SBoundaryConditionGhostCenter_<dim, Ghost>>(ghost);
+    bc->assign([line = MakePresetLine()](const Grid& grid, const Grid::Index& idx) {
+        return CellFraction(line, grid, idx);
+    });
+    for (St id = 0; id < Grid::NumFace; ++id) {
+        bi.insert(id, bc);
+    }
     auto interfaces = ReconstructInterfacePLIC(fraction, bi, method);
     PlotReconstructedInterface(method, n, fraction, interfaces);
 
@@ -217,6 +223,7 @@ inline void RunMethod(const std::string& method) {
 inline void RunAll() {
     RunMethod("ccs");
     RunMethod("youngs");
+    RunMethod("elvira");
 }
 
 }

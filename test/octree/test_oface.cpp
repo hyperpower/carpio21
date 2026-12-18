@@ -33,6 +33,14 @@ TEST(oface, axis_ranges_preserve_global_and_local_subfaces) {
         check(grid.faces(coarse), grid.faces(coarse, axis), axis);
     }
     EXPECT_EQ(std::ranges::distance(grid.faces(coarse, _X_)), 4);
+    EXPECT_EQ(std::ranges::distance(grid.faces(coarse, _X_, _M_)), 1);
+    EXPECT_EQ(std::ranges::distance(grid.faces(coarse, _X_, _P_)), 3);
+    for (const auto& face : grid.faces(coarse, _X_, _P_)) {
+        EXPECT_EQ(face.direction(), _XP_);
+        EXPECT_TRUE(face.is_coarse_to_fine());
+    }
+    EXPECT_THROW(grid.faces(coarse, _X_, _C_), std::invalid_argument);
+    EXPECT_THROW(grid.faces(coarse, _Z_, _M_), std::invalid_argument);
     EXPECT_THROW(grid.faces(_Z_), std::invalid_argument);
     EXPECT_THROW(grid.faces(coarse, _Z_), std::invalid_argument);
     EXPECT_THROW(grid.faces(nullptr, _X_), std::invalid_argument);
@@ -56,6 +64,7 @@ TEST(oface, only_missing_links_trigger_grid_lookup) {
     EXPECT_EQ(grid.lookups, 0u);
 
     owner->neighbor[FaceDirectionInOrder(_XP_)] = nullptr;
+    EXPECT_EQ(std::ranges::distance(Iterator(grid, owner, _X_, _M_), Iterator()), 1);
     EXPECT_EQ(std::ranges::distance(Iterator(grid, owner, _Y_), Iterator()), 2);
     EXPECT_EQ(std::ranges::distance(Iterator(grid, _Y_), Iterator()), 4);
     EXPECT_EQ(grid.lookups, 0u);

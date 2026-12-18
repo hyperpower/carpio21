@@ -131,13 +131,14 @@ public:
         return 0;
     }; 
 
-    int finalize(){
+    int finalize() override {
+        return 0;
+    }
 
-    }; 
-
-    int solve(){
-
-    };
+    int solve() override {
+        // Steady-state advection is not implemented.
+        return 1;
+    }
 
     void set_boundary_index_phi(spBoundaryIndex spbi){
         this->set_boundary_index("phi", spbi);

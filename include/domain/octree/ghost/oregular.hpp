@@ -3,6 +3,8 @@
 
 #include "domain/octree/ghost/oghost.hpp"
 
+#include <stdexcept>
+
 namespace carpio {
 
 struct OGhostRegularTag : public OGhostTag {};
@@ -43,6 +45,35 @@ public:
     virtual std::string type() const {
         return "OGhostRegular";
     } 
+
+    // Call after adapting the grid and before building orders and fields.
+    // Coarsening can invalidate pointers into face and corner ghost subtrees.
+    void sync_boundary() {
+        if (!this->has_grid()) {
+            throw std::logic_error("Boundary synchronization requires a grid");
+        }
+        auto& grid = this->grid();
+        for (auto& ghost : grid.roots(OGridRootIteratorType::GHOST)) {
+            // Each out-of-domain axis contributes one reflection at the boundary.
+            const auto idx = grid.storage_1d_idx_to_indices(ghost.root_xyz_idx());
+            DirectionCode dir = 0;
+            for (St d = 0; d < Dim; ++d) {
+                if (idx[d] < 0) {
+                    dir |= ToFaceDirection(_M_, ToAxes(d));
+                } else if (idx[d] >= Int(grid.size(d))) {
+                    dir |= ToFaceDirection(_P_, ToAxes(d));
+                }
+            }
+            if constexpr (Dim == 3) {
+                // A two-axis offset denotes a 3D edge.
+                if (IsCornerDirection(dir)) continue;
+            }
+            const auto* interior = grid.find_neighbor(&ghost, Opposite(dir));
+            ASSERT(interior && !is_ghost(interior));
+            _sync_boundary_node(*interior, ghost, dir);
+        }
+        grid.connect_neighbors();
+    }
 
     void for_each_root(FunNode fun) {
         ASSERT(this->has_grid());
@@ -133,7 +164,29 @@ public:
         SHOULD_NOT_REACH;
         return 0;
     }
-   
+protected:
+    static void _sync_boundary_node(const Node& interior, Node& ghost, DirectionCode dir) {
+        if (interior.is_leaf()) {
+            ghost.clear_children();
+            return;
+        }
+
+        // Flip the normal bit at a face and all coordinate bits at a corner.
+        for (St i = 0; i < Node::NumChildren; ++i) {
+            const St j = i ^ HI(dir);
+            if (!ghost.has_child(j)) {
+                ghost.new_child(j);
+            }
+            auto& child = *ghost.child[j];
+            if (IsOnDirection(i, dir) && interior.has_child(i)) {
+                _sync_boundary_node(*interior.child[i], child, dir);
+            } else {
+                // Keep the full sibling set, including gaps in sparse trees.
+                child.clear_children();
+            }
+        }
+    }
+
 };
 
 }

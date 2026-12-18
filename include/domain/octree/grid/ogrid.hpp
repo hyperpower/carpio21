@@ -175,6 +175,10 @@ public:
         return std::ranges::subrange(face_iterator(*this, owner, axis), face_iterator());
     }
 
+    auto faces(const_pNode owner, Axes axis, Orientation side) const {
+        return std::ranges::subrange(face_iterator(*this, owner, axis, side), face_iterator());
+    }
+
     auto roots(RootType type = RootType::INTERIOR) {
         const auto limit = type == RootType::INTERIOR ? size() : storage_size();
         return std::ranges::subrange(iterator(this, 0, type), iterator(this, limit, type));

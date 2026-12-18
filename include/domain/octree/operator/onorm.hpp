@@ -2,24 +2,34 @@
 #define _O_NORM_HPP_
 
 #include "ocommon.hpp"
+#include "domain/base/base_norm.hpp"
+#include "domain/octree/field/ofield_face.hpp"
 
-namespace carpio {
+namespace carpio::detail {
 
-template<class FIELD>
-typename FIELD::ValueType _Norm1(const FIELD&, OFieldCenterTag) {
-    throw std::logic_error("Octree L1 norm is not implemented");
+template<class Accumulator, class FIELD, class Exact>
+void AccumulateNorms(Accumulator& norms, const FIELD& field, const Exact& exact,
+                     OFieldCenterTag) {
+    ForEach(field, [&](const FIELD& f, typename FIELD::cpNode node) {
+        norms.add(f(node), node->cell.volume(), exact, [&] { return node->cell.center(); });
+    });
 }
 
-template<class FIELD>
-typename FIELD::ValueType _Norm2(const FIELD&, OFieldCenterTag) {
-    throw std::logic_error("Octree L2 norm is not implemented");
+template<class Accumulator, class FIELD, class Exact>
+void AccumulateNorms(Accumulator& norms, const FIELD& field, const Exact& exact,
+                     OFieldFaceTag, FaceSelection selection = FaceSelection::All) {
+    field._check_revision();
+    for (St i = 0; i < field.size(); ++i) {
+        const auto& face = field.order()[i];
+        if (selection == FaceSelection::Interior && face.is_boundary())  continue;
+        if (selection == FaceSelection::Boundary && !face.is_boundary()) continue;
+        norms.add(field[i], face.area(), exact, 
+                [&] { 
+                    return face.center(); }
+            );
+    }
 }
 
-template<class FIELD>
-typename FIELD::ValueType _NormInf(const FIELD&, OFieldCenterTag) {
-    throw std::logic_error("Octree infinity norm is not implemented");
-}
-
-}
+} // namespace carpio::detail
 
 #endif

@@ -50,6 +50,24 @@ Method Descript in [Scardovelli2003]_, [Pilliod2004]_.
 .. csv-table:: Error Norm of CCS Reconstruction
    :file: fig/ccs_error_table.txt
 
+ELVIRA
+++++++
+
+ELVIRA estimates up to six interface normals from the row and column sums
+of a $3 \times 3$ stencil [Pilliod2004]_. Each candidate line preserves
+the volume fraction in the central cell. ELVIRA selects the line that
+minimizes the sum of squared volume fraction errors in the eight neighboring
+cells [Scardovelli2003]_.
+
+.. figure:: fig/reconstruct_elvira_n16.png
+   :align: center
+   :alt: ELVIRA line segments and the exact circle on a 16 by 16 grid.
+
+   ELVIRA reconstruction on the $16 \times 16$ grid.
+
+.. csv-table:: Error Norms of ELVIRA Reconstruction
+   :file: fig/elvira_error_table.txt
+
 Reference
 =========
 

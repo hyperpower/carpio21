@@ -8,6 +8,7 @@
 #include "domain/octree/field/ofield_center.hpp"
 #include "domain/octree/field/ofield_face.hpp"
 #include "domain/octree/operator/ointerpolate.hpp"
+#include "domain/octree/operator/onorm.hpp"
 
 
 namespace carpio{

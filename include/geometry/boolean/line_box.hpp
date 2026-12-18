@@ -313,15 +313,16 @@ public:
         if (res.size() <= 1){
             return res;
         }
-        if (this->on_y <= 1.0 && this->on_y > 0) {
-            res.emplace_back(Point(0.0, 0.0));
-        }else if (this->on_y > 1.0) {
+        // The intersections run from upper left to lower right. Complete
+        // the polygon in perimeter order, including cuts parallel to an axis.
+        if (alpha > b) {
             res.emplace_front(Point(0.0, 1.0));
-            res.emplace_front(Point(0.0, 0.0));
         }
-        // point on X, Y = 0
-        if (this->on_x > 1.0) {
+        if (alpha > a) {
             res.emplace_back(Point(1.0, 0.0));
+        }
+        if (alpha > 0.0) {
+            res.emplace_back(Point(0.0, 0.0));
         }
         return res;
     } 

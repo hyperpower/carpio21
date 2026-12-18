@@ -27,7 +27,7 @@ public:
     // Visit each interior patch once, from its canonical owner.
     explicit OFaceIterator_(const GRID& grid, std::optional<Axes> axis = std::nullopt)
         : _grid(&grid) {
-        _select_axis(axis);
+        _select_sides(axis);
         auto leaves = grid.nodes(ONodeIteratorType::LEAF);
         _leaf = leaves.begin();
         _end = leaves.end();
@@ -36,9 +36,11 @@ public:
     }
 
     // In local traversal all normals point out of the selected leaf.
-    OFaceIterator_(const GRID& grid, const_pNode owner, std::optional<Axes> axis = std::nullopt)
+    OFaceIterator_(const GRID& grid, const_pNode owner,
+                   std::optional<Axes> axis = std::nullopt,
+                   std::optional<Orientation> side = std::nullopt)
         : _grid(&grid), _owner(owner), _local(true) {
-        _select_axis(axis);
+        _select_sides(axis, side);
         if (!owner || !owner->is_leaf() || !IsNodeInGrid<GRID>(*owner, grid)
             || _is_ghost(owner)) {
             throw std::invalid_argument("Face traversal requires an interior leaf of this grid");
@@ -100,14 +102,17 @@ private:
     std::vector<const_pNode> _neighbors;
     std::optional<value_type> _face;
 
-    void _select_axis(std::optional<Axes> axis) {
+    void _select_sides(std::optional<Axes> axis, std::optional<Orientation> side = std::nullopt) {
+        if (side && (!axis || (*side != _M_ && *side != _P_))) {
+            throw std::invalid_argument("Face traversal requires an axis and a positive or negative side");
+        }
         if (!axis) return;
         if (static_cast<St>(*axis) >= GRID::Dim) {
             throw std::invalid_argument("Face axis exceeds grid dimension");
         }
         // FaceDirectionInOrder pairs the negative and positive sides of each axis.
-        _side_begin = 2 * static_cast<St>(*axis);
-        _side_end = _side_begin + 2;
+        _side_begin = 2 * static_cast<St>(*axis) + (side == _P_ ? 1 : 0);
+        _side_end = _side_begin + (side ? 1 : 2);
         _side = _side_begin;
     }
 

@@ -2,8 +2,11 @@
 #include "test_octree.h"
 #include "algebra/algebra_define.hpp"
 #include "domain/octree/field/ofield_center.hpp"
+#include "domain/octree/io/ognuplot_actor_field.hpp"
 #include "domain/octree/order/oorder_morton_center.hpp"
 #include "domain/octree/operator/ocommon.hpp"
+
+#include <sstream>
 
 using namespace carpio;
 using namespace carpio::octree_test;
@@ -45,6 +48,29 @@ protected:
         order = std::make_shared<Order>(grid, ghost);
     }
 };
+
+TEST_F(OFieldCenterTest, contour_uses_ordered_leaf_bounds_and_values) {
+    Field field(grid, ghost, order);
+    field.assign([](double x, double y, double) { return x - 2.0 * y; });
+    auto actor = ToGnuplotActorContour(field);
+    ASSERT_EQ(actor.data().size(), 5u);
+    St i = 0;
+    for (const auto& row : actor.data()) {
+        std::istringstream input(row);
+        double x, y, xmin, xmax, ymin, ymax, value;
+        ASSERT_TRUE(input >> x >> y >> xmin >> xmax >> ymin >> ymax >> value);
+        const auto& cell = (*order)[i++]->cell;
+        EXPECT_EQ(x, cell.center(_X_));
+        EXPECT_EQ(y, cell.center(_Y_));
+        EXPECT_EQ(xmin, cell.origin().x());
+        EXPECT_EQ(xmax, cell.get_maxium().x());
+        EXPECT_EQ(ymin, cell.origin().y());
+        EXPECT_EQ(ymax, cell.get_maxium().y());
+        EXPECT_EQ(value, x - 2.0 * y);
+    }
+    order->rebuild();
+    EXPECT_THROW(ToGnuplotActorContour(field), std::logic_error);
+}
 
 TEST_F(OFieldCenterTest, common_operator_visits_ordered_leaves_and_checks_revision) {
     struct Operator : OOperatorCommon_<Field> {

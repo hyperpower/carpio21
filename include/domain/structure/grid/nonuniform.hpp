@@ -264,6 +264,14 @@ public:
         }
     }
 
+    Vt fa(St dim, int, const Index& index) const override {
+        Vt area = 1;
+        for (St d = 0; d < Dim; ++d) {
+            if (d != dim) area *= s_(d, index);
+        }
+        return area;
+    }
+
     // distance to face
     Vt df_(St dim, Idx idx) const {
         Vt halfs = hs_(dim, idx);
@@ -291,6 +299,10 @@ public:
         return v(order, index.i(), index.j(), index.k());
     }
 
+    Point v(Index index) const {
+        return v(NumVertex - 1, index);
+    }
+
     Point v(Idx i,     short oi,
           Idx j = 0, short oj = 0,
           Idx k = 0, short ok = 0) const {
@@ -315,6 +327,10 @@ public:
     Index to_Index(const Index& INDEX) const{
         Index c(INDEX.value(0) - _gl, INDEX.value(1) - _gl, INDEX.value(2) - _gl);
         return c;
+    }
+
+    Index cell_index_to_face_index(const Index& cell, Orientation side, Axes axis) const {
+        return side == _P_ ? cell.p(axis) : cell;
     }
 
     //  face index to p cell idx on the negative direction
